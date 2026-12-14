@@ -746,7 +746,7 @@ function loginUI(l) {
   const el = $('#gLoginMsg'), secs = gT0 ? Math.round((Date.now() - gT0) / 1000) : 0;
   if (l.state === 'starting') { msg(el, `Preparing Google sign-in… ${secs ? secs + ' s' : ''} (usually about 30 seconds)`, 'info'); gWinWrite('Preparing Google sign-in…'); }
   else if (l.state === 'waiting' && l.url) {
-    if (gWin && !gWin.closed && !gWinOn) { gWinOn = true; try { gWin.location.replace(l.url); } catch {} }
+    if (!gWinOn && gWin && !gWin.closed) { gWinOn = true; try { gWin.location.replace(l.url); } catch {} }
     const inWin = gWinOn;  // once on Google, its opener policy hides whether the window is still open
     el.className = 'msg info';
     el.innerHTML = inWin

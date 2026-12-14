@@ -363,7 +363,7 @@ def gwscli_status():
     st["approvals"] = sum(1 for e in ev if e.get("kind") == "approval")
     st["recent"] = ev[-5:]
     if not st["signed_in"]:
-        st["fix"] = "Sign in: run `gwscli auth login` in Terminal (it opens the browser)."
+        st["fix"] = "Sign in: run `gwscli " + " ".join(login_args()[1:]) + "` in Terminal and open the link it prints."
     return st
 
 
@@ -384,6 +384,12 @@ def login_cancel():
     if p and p.poll() is None:
         p.terminate()
     return login_state()
+
+
+def login_args():
+    """`gwscli auth login` with read-only scopes for the services in READ only. A bare `auth login` asks for every
+    gwscli scope (33, including send mail, write Docs, post to Chat): a long consent page and far more than we use."""
+    return ["auth", "login", *READ, "--bundle=readonly"]
 
 
 def login_start(on_done=None, timeout=600):
@@ -412,12 +418,12 @@ def login_start(on_done=None, timeout=600):
             if use_pty:
                 import pty
                 master, slave = pty.openpty()
-                p = subprocess.Popen([exe, "auth", "login"], stdin=slave, stdout=slave, stderr=slave, close_fds=True,
+                p = subprocess.Popen([exe, *login_args()], stdin=slave, stdout=slave, stderr=slave, close_fds=True,
                                      start_new_session=True)
                 os.close(slave)
                 src = master
             else:
-                p = subprocess.Popen([exe, "auth", "login"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                p = subprocess.Popen([exe, *login_args()], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 src = p.stdout
         except OSError as ex:

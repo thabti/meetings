@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.6 (2026-12-14)
+
+- Google sign-in (setup and Settings → Sign in again) asks only for read-only access to the services Meetings uses
+  (17 scopes instead of all 33 gwscli scopes, which included sending mail and writing Docs and Chat). Accounts signed
+  in before keep their earlier grant until you revoke "gwscli" at myaccount.google.com/permissions and sign in again.
+- Sign in with Google opens a small Google window at once ("Preparing…" with a seconds counter while gwscli starts),
+  moves it to Google when ready and closes it when access is granted; a tab link and Copy link remain as a fallback.
+
 ## 1.0.5 (2026-12-14)
 
 - AI tool errors in plain language: "Usage limit reached: Gemini resets Wednesday at 09:42; Meetings uses your next AI
