@@ -77,7 +77,8 @@ def log(name):
 def which(name, env=None):
     """A command-line tool: $env override, then PATH, then the usual install folders. '' when not found."""
     if env and os.environ.get(env):
-        return os.environ[env]
+        p = os.environ[env]
+        return p if os.path.isfile(p) or shutil.which(p) else ""   # an override that points nowhere = not installed
     exe = shutil.which(name)
     if exe:
         return exe

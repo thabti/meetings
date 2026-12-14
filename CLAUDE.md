@@ -34,7 +34,7 @@ a timeline, search, chat and an MCP server. Read README.md for features and setu
 | Area | Files |
 |---|---|
 | Platform | `paths.py` (where things live per OS), `compat.py` (locks, stop a process tree, open/notify), `service.py` + `meetings.py` (background service and CLI), `install.sh` / `install.ps1` (one-line installers) |
-| First run | `setup_api.py` + `ui/setup.html` (setup wizard at /setup), `demo.py` (fictional demo meetings), `watch_folder.py` (drop folder importer) |
+| First run | `setup_api.py` + `ui/setup.html` (setup wizard at /setup), `cli_login.py` (sign in to Claude Code / Codex from the page; status only, never e-mails), `demo.py` (fictional demo meetings), `watch_folder.py` (drop folder importer) |
 | Shared job plumbing | `jobs.py` (Claude CLI calls, digest files, locks, batches, arg parsing, URL safety, follow-up chains) |
 | Work queue | `taskq.py` (priorities P0–P3, debounce, daily AI budget, weekly background slots; run by `server.queue_runner`) |
 | Google access | `workspace.py` (gwscli read-only calls, routing of connector tools, health), `gws_mcp.py` (MCP stdio server for jobs) |

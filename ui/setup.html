@@ -112,6 +112,10 @@ input[aria-invalid=true] { border-color: var(--red); }
 .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 
 .cmd { position: relative; margin: 8px 0 4px; }
+.vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.signin { margin-top: 8px; display: grid; gap: 8px; }
+.signin form { display: flex; gap: 8px; flex-wrap: wrap; } .signin input[type=text] { flex: 1; min-width: 180px; }
 .cmd pre { margin: 0; padding: 10px 12px; padding-right: 74px; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 .cmd .btn { position: absolute; top: 6px; right: 6px; }
 
@@ -291,14 +295,18 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
         <p class="small">Direct access with <b>your own</b> Google OAuth client: fast, and fetching costs no AI. Takes about 10 minutes once.</p>
         <ol class="howto">
           <li><b>Install gwscli</b> <span class="pill" id="gwsInst">…</span>
-            <div class="cmd"><pre>curl -fsSLO https://dl.google.com/workspace-cli/install.sh &amp;&amp; GWSCLI_INSTALL_DIR=~/.local/bin bash install.sh</pre><button class="btn sm" type="button" data-copy>Copy</button></div></li>
+            <div id="gwsCmds"></div></li>
           <li><b>Create a Google Cloud project.</b> Open <span class="mono">console.cloud.google.com</span> → project picker → New project (any name, e.g. "Meetings").</li>
           <li><b>Enable the APIs</b> Gmail, Google Drive, Google Calendar and Google Chat: APIs &amp; Services → Library, search each one, Enable. Or, with the gcloud CLI:
             <div class="cmd"><pre>gcloud services enable gmail.googleapis.com drive.googleapis.com calendar-json.googleapis.com chat.googleapis.com</pre><button class="btn sm" type="button" data-copy>Copy</button></div></li>
           <li><b>Create a Desktop OAuth client.</b> APIs &amp; Services → OAuth consent screen: set it up (External, add yourself as a test user). Then Credentials → Create credentials → OAuth client ID → Application type <b>Desktop app</b>.</li>
           <li><b>Download the JSON</b> of that client (Download JSON on the credentials page).</li>
-          <li><b>Give it to gwscli</b> (use the real file name):
-            <div class="cmd"><pre>gwscli auth setup ~/Downloads/client_secret_XXXX.json</pre><button class="btn sm" type="button" data-copy>Copy</button></div></li>
+          <li><b>Give it to Meetings.</b> Choose the file you just downloaded; it is kept privately in the app folder and handed to gwscli.
+            <div class="acts"><label class="btn sm" for="gClientFile">Choose client JSON…</label>
+              <input type="file" id="gClientFile" accept=".json,application/json" class="vh"></div>
+            <div class="msg" id="gClientMsg" role="status" aria-live="polite"></div>
+            <details class="small"><summary>Or in a terminal</summary>
+              <div class="cmd"><pre>gwscli auth setup --oauth_client_file=~/Downloads/client_secret_XXXX.json</pre><button class="btn sm" type="button" data-copy>Copy</button></div></details></li>
           <li><b>Sign in.</b> Meetings starts the sign-in; open the Google page it gives you and allow access.
             <div class="acts"><button class="btn sm primary" type="button" id="gLogin">Sign in with Google</button>
               <button class="btn sm" type="button" id="gCancel" hidden>Cancel</button></div>
@@ -333,6 +341,8 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
       <p class="lead">Meetings works without AI: your notes, search, the timeline and actions you add yourself. Summaries,
         extracted actions and prep briefs need one of these command-line tools, signed in with your own account.</p>
       <p class="small muted">They are tried in this order; the next one takes over when one fails or hits a usage limit.</p>
+      <div class="acts" style="margin:0 0 10px"><button class="btn sm" type="button" id="accRecheck">Check sign-in again</button>
+        <span class="small muted" id="accWhen"></span></div>
       <div id="provList"></div>
       <div class="acts" style="margin-top:4px"><button class="btn" type="button" id="orderSave">Save this order</button></div>
       <div class="msg" id="orderMsg" role="status" aria-live="polite"></div>
@@ -370,6 +380,9 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
 const STEPS = [
   {id: 'welcome', label: 'Welcome'}, {id: 'you', label: 'You'}, {id: 'sources', label: 'Sources'},
   {id: 'google', label: 'Google'}, {id: 'ai', label: 'AI'}, {id: 'done', label: 'Done'}];
+const ACC_KEY = {antigravity: 'agy', codex: 'codex', claude: 'claude'};
+let ACC = null;          // /api/setup/accounts: installed / signed in / install commands per tool
+const SI = {}, siTimer = {};   // sign-in state per tool (claude, codex)
 const PROV = {
   antigravity: {name: 'Gemini (Antigravity)', tool: 'agy', hint: 'Install Google Antigravity and make sure its <code>agy</code> command is on your PATH (or set AGY_BIN), then sign in once.'},
   codex: {name: 'Codex', tool: 'codex', hint: '<div class="cmd"><pre>npm i -g @openai/codex &amp;&amp; codex login</pre><button class="btn sm" type="button" data-copy>Copy</button></div>'},
@@ -408,7 +421,8 @@ function show(i, focus = true) {
   $('#skip').hidden = STEPS[step].id !== 'google';
   $('#next').textContent = step === 0 ? 'Get started' : step === STEPS.length - 1 ? 'Open dashboard' : 'Continue';
   if (history.replaceState) history.replaceState(null, '', '#' + STEPS[step].id);
-  if (STEPS[step].id === 'google') googleWatch();
+  if (STEPS[step].id === 'google') { googleWatch(); loadAccounts(false); }
+  if (STEPS[step].id === 'ai') loadAccounts(false);
   if (STEPS[step].id === 'done') renderSummary();
   if (focus) $('#h-' + STEPS[step].id)?.focus();
   window.scrollTo({top: 0});
@@ -596,11 +610,31 @@ tabs.forEach((t, i) => {
 /* ---------- step 5: AI ---------- */
 function orderDirty() { return order.join(',') !== String(ST?.settings?.llm_order || ST?.defaults?.llm_order || ''); }
 const provRes = {};  // provider -> {kind, text}
+function cmdsHtml(a, fallback) {
+  const cs = a?.commands || [];
+  if (!cs.length) return fallback || (a?.docs ? `<div class="small">See the install guide: <span class="mono">${esc(a.docs)}</span></div>` : '');
+  return cs.map((c, i) => `${i ? '<div class="small muted">or</div>' : ''}<div class="cmd"><pre>${esc(c)}</pre><button class="btn sm" type="button" data-copy>Copy</button></div>`).join('')
+    + (a.docs ? `<div class="small muted">Docs: <span class="mono">${esc(a.docs)}</span></div>` : '');
+}
+function signinHtml(tool) {
+  const st = SI[tool] || {};
+  if (st.state === 'starting') return '<div class="msg info">Starting the sign-in… (a few seconds)</div>';
+  if (st.state === 'waiting') return `<div class="msg info">${st.url ? `Open the sign-in page and approve: <a class="btn sm primary" href="${esc(st.url)}" target="_blank" rel="noopener noreferrer">Open sign-in page</a> <button class="link" type="button" data-copytxt="${esc(st.url)}">Copy link</button>` : 'Waiting for the sign-in page…'}</div>
+    <form data-sicode="${tool}"><input type="text" name="code" autocomplete="off" placeholder="If the page shows a code, paste it here" aria-label="Code from the sign-in page"><button class="btn sm" type="submit">Send code</button><button class="btn sm" type="button" data-sicancel="${tool}">Cancel</button></form>`;
+  if (st.state === 'done') return '<div class="msg">Signed in.</div>';
+  if (st.state === 'failed') return `<div class="msg err">Sign-in didn't finish: ${esc(st.error || 'unknown error')}</div>`;
+  return '';
+}
 function renderProviders() {
   if (!ST) return;
   const t = ST.tools || {};
+  $('#accWhen').textContent = ACC ? '' : 'Checking sign-in…';
   $('#provList').innerHTML = order.map((p, i) => {
-    const P = PROV[p], tool = t[P.tool] || {}, r = provRes[p];
+    const P = PROV[p], tool = t[P.tool] || {}, r = provRes[p], key = ACC_KEY[p], a = ACC?.[key];
+    const inst = a ? a.installed : tool.installed;
+    const signed = a?.signed_in, canSign = key === 'claude' || key === 'codex';
+    const state = !inst ? '<span class="pill">Not installed</span>' : signed ? `<span class="pill ok">Signed in${a.detail ? ' · ' + esc(a.detail) : ''}</span>`
+      : signed === false ? '<span class="pill warn">Not signed in</span>' : `<span class="pill ok">Installed${tool.version ? ' ' + esc(tool.version) : ''}</span>`;
     return `<div class="box prov" data-prov="${p}">
       <div class="order">
         <button class="btn sm icon" type="button" data-move="-1" aria-label="Move ${esc(P.name)} up" ${i === 0 ? 'disabled' : ''}>↑</button>
@@ -608,17 +642,58 @@ function renderProviders() {
         <button class="btn sm icon" type="button" data-move="1" aria-label="Move ${esc(P.name)} down" ${i === order.length - 1 ? 'disabled' : ''}>↓</button>
       </div>
       <div>
-        <h2>${esc(P.name)} ${tool.installed ? `<span class="pill ok">Installed${tool.version ? ' ' + esc(tool.version) : ''}</span>` : '<span class="pill">Not installed</span>'}</h2>
-        ${tool.installed ? `<div class="small muted mono" style="overflow-wrap:anywhere">${esc(tool.path)}</div>` : `<div class="small">${P.hint}</div>`}
+        <h2>${esc(P.name)} ${state}</h2>
+        ${!inst ? `<div class="small">Install it, then press <b>Check sign-in again</b>:</div>${cmdsHtml(a, `<div class="small">${P.hint}</div>`)}`
+          : !signed && canSign ? `<div class="small">Sign in with your own ${key === 'claude' ? 'Claude (or Anthropic Console)' : 'ChatGPT (or OpenAI)'} account. Meetings runs <code>${key === 'claude' ? 'claude auth login' : 'codex login'}</code> for you.</div>`
+          : a?.detail && !signed ? `<div class="small muted">${esc(a.detail)}</div>` : ''}
         <div class="acts">
+          ${inst && canSign ? `<button class="btn sm ${signed ? '' : 'primary'}" type="button" data-signin="${key}">${signed ? 'Sign in again' : 'Sign in'}</button>` : ''}
           <button class="btn sm" type="button" data-check>Check</button>
-          <button class="btn sm" type="button" data-test ${tool.installed ? '' : 'disabled'}>Test with a tiny request</button>
+          <button class="btn sm" type="button" data-test ${inst ? '' : 'disabled'}>Test with a tiny request</button>
           <span class="small muted">The test makes one real request and uses a few tokens.</span>
         </div>
+        ${canSign ? `<div class="signin">${signinHtml(key)}</div>` : ''}
         ${r ? `<div class="msg ${r.kind}" role="status">${esc(r.text)}</div>` : ''}
       </div></div>`;
   }).join('');
 }
+async function loadAccounts(refresh) {
+  const r = await api('/api/setup/accounts' + (refresh ? '?refresh=1' : ''));
+  if (!r.ok) { $('#accWhen').textContent = errText(r.data); return; }
+  ACC = r.data;
+  const g = ACC.gwscli || {};
+  $('#gwsCmds').innerHTML = g.installed ? '' : cmdsHtml(g);
+  if (ST) renderProviders();
+}
+async function signinPoll(tool, body) {
+  clearTimeout(siTimer[tool]);
+  const r = body ? await api('/api/setup/signin', {tool, ...body}) : await api('/api/setup/signin?tool=' + tool);
+  SI[tool] = r.ok ? r.data : {state: 'failed', error: errText(r.data)};
+  const keep = document.activeElement?.closest?.(`[data-sicode="${tool}"]`) ? document.activeElement.value : null;
+  renderProviders();
+  if (keep !== null) { const f = document.querySelector(`[data-sicode="${tool}"] input`); if (f) { f.value = keep; f.focus(); } }
+  if (SI[tool].state === 'starting' || SI[tool].state === 'waiting') siTimer[tool] = setTimeout(() => signinPoll(tool), 2000);
+  else if (SI[tool].state === 'done') loadAccounts(true);
+}
+$('#accRecheck').addEventListener('click', () => { ACC = null; renderProviders(); loadAccounts(true); });
+$('#provList').addEventListener('submit', e => {
+  const f = e.target.closest('[data-sicode]'); if (!f) return;
+  e.preventDefault();
+  const code = f.elements.code.value.trim(); if (!code) return;
+  signinPoll(f.dataset.sicode, {action: 'send', text: code});
+});
+$('#provList').addEventListener('click', e => {
+  const s1 = e.target.closest('[data-signin]'); if (s1) return signinPoll(s1.dataset.signin, {action: 'start'});
+  const c1 = e.target.closest('[data-sicancel]'); if (c1) return signinPoll(c1.dataset.sicancel, {action: 'cancel'});
+});
+$('#gClientFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  msg('#gClientMsg', 'Saving…', 'info');
+  const r = await api('/api/setup/google-client', {json: await f.text()});
+  e.target.value = '';
+  if (!r.ok) return msg('#gClientMsg', errText(r.data), 'err');
+  msg('#gClientMsg', 'Saved. gwscli will use your client: now press Sign in with Google below.');
+});
 $('#provList').addEventListener('click', async e => {
   const box = e.target.closest('[data-prov]'); if (!box) return;
   const p = box.dataset.prov, b = e.target.closest('button'); if (!b) return;

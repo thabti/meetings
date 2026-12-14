@@ -517,8 +517,6 @@ def _login_view(st):
 
 
 def google_login(body=None):
-    if paths.PLATFORM == "windows":
-        return 501, {"state": "failed", "error": "Run `gwscli auth login` in a terminal on Windows."}
     import workspace
     if (body or {}).get("cancel"):
         return 200, _login_view(workspace.login_cancel())
@@ -572,6 +570,102 @@ def save_config_raw(updates):
     return 200, {"ok": True}
 
 
+# ---------- accounts: install + sign in for each tool (cli_login.py) ----------
+SIGNIN_HOSTS = {"claude": ("claude.ai", "console.anthropic.com", "platform.claude.com", "claude.com"),
+                "codex": ("auth.openai.com", "chatgpt.com", "platform.openai.com")}
+
+
+def accounts(force=False):
+    """Every tool the app can use: installed? signed in? how to install it on this system."""
+    import concurrent.futures as cf
+    import cli_login
+
+    def scan():
+        with cf.ThreadPoolExecutor(3) as ex:
+            got = dict(zip(("claude", "codex"), ex.map(cli_login.status, ("claude", "codex"))))
+        t = tools(force)
+        g = (google() or {}).get("gwscli") or {}
+        got["gwscli"] = {"installed": bool(t.get("gwscli", {}).get("installed")), "signed_in": bool(g.get("signed_in")),
+                         "detail": "", "version": t.get("gwscli", {}).get("version"), **cli_login.install_commands("gwscli")}
+        got["agy"] = {"installed": bool(t.get("agy", {}).get("installed")), "signed_in": None,
+                      "detail": "Signs in the first time you run agy in a terminal.",
+                      "version": t.get("agy", {}).get("version"), **cli_login.install_commands("agy")}
+        for k in ("claude", "codex"):
+            got[k]["version"] = t.get(k, {}).get("version")
+            got[k].pop("path", None)
+        got["platform"] = paths.PLATFORM
+        return got
+    return _cached("accounts", scan, ttl=30, force=force)
+
+
+def _signin_view(tool, st):
+    from urllib.parse import urlparse
+    st = dict(st or {})
+    u = urlparse(st.get("url") or "")
+    host = (u.hostname or "").lower()
+    if st.get("url") and not (u.scheme == "https" and any(host == h or host.endswith("." + h) for h in SIGNIN_HOSTS.get(tool, ()))):
+        st["url"] = None   # only ever hand the tool's own sign-in page to the browser
+    return st
+
+
+def signin(body):
+    """{tool: claude|codex, action: start|send|cancel, text}"""
+    import cli_login
+    tool, action = body.get("tool"), body.get("action", "start")
+    if tool not in cli_login.TOOLS:
+        return 400, {"error": "Choose claude or codex."}
+    try:
+        if action == "start":
+            st = cli_login.start(tool)
+        elif action == "send":
+            st = cli_login.send(tool, body.get("text", ""))
+        elif action == "cancel":
+            st = cli_login.cancel(tool)
+        else:
+            return 400, {"error": "unknown action"}
+    except ValueError as ex:
+        return 409, {"error": str(ex)}
+    _CACHE.pop("accounts", None)
+    return 200, _signin_view(tool, st)
+
+
+def google_client(body):
+    """Your own Google OAuth client (the JSON downloaded from Google Cloud): saved privately in the app folder, then
+    handed to gwscli (`gwscli auth setup --oauth_client_file=...`). The old file is never overwritten."""
+    raw = body.get("json")
+    if not isinstance(raw, str) or len(raw) > 20000:
+        return 400, {"error": "Choose the client JSON file you downloaded from Google Cloud."}
+    try:
+        d = json.loads(raw)
+        c = d.get("installed") or d.get("web") or {}
+        ok = str(c.get("client_id", "")).endswith(".apps.googleusercontent.com") and c.get("client_secret")
+    except (ValueError, AttributeError):
+        ok = False
+    if not ok:
+        return 400, {"error": "That isn't a Google OAuth client file (it needs client_id and client_secret). "
+                              "Download it from APIs & Services → Credentials → your Desktop client → Download JSON."}
+    if "installed" not in d:
+        return 400, {"error": "This is a Web client. Create an OAuth client of type Desktop app instead."}
+    exe = paths.which("gwscli", "GWSCLI_BIN")
+    if not exe:
+        return 409, {"error": "Install gwscli first (step 1)."}
+    folder = os.path.join(paths.APP_HOME, "google")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f"oauth-client-{_now_stamp()}.json")
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)   # private to you; never replaces a file
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(raw)
+    try:
+        r = subprocess.run([exe, "auth", "setup", f"--oauth_client_file={path}"], capture_output=True, text=True,
+                           timeout=60, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+    except (OSError, subprocess.SubprocessError) as ex:
+        return 500, {"error": str(ex)[:300]}
+    if r.returncode != 0:
+        return 400, {"error": ((r.stderr or r.stdout).strip().splitlines() or ["gwscli auth setup failed"])[-1][:300]}
+    _CACHE.pop("accounts", None)
+    return 200, {"ok": True, "saved": path}
+
+
 # ---------- routing (server.py calls these) ----------
 def get(path, query=None):
     q = {k: (v[0] if isinstance(v, list) and v else v) for k, v in (query or {}).items()}
@@ -582,13 +676,22 @@ def get(path, query=None):
         return 200, _login_view(workspace.login_state())
     if path == "/api/setup/google":
         return 200, google(str(q.get("refresh", "")) in ("1", "true"))
+    if path == "/api/setup/accounts":
+        return 200, accounts(str(q.get("refresh", "")) in ("1", "true"))
+    if path == "/api/setup/signin":
+        import cli_login
+        tool = q.get("tool")
+        if tool not in cli_login.TOOLS:
+            return 400, {"error": "Choose claude or codex."}
+        return 200, _signin_view(tool, cli_login.state(tool))
     return 404, {"error": "not found"}
 
 
 def post(path, body=None):
     body = body if isinstance(body, dict) else {}
     routes = {"/api/setup/config": save_config, "/api/setup/demo": demo_action, "/api/setup/google-login": google_login,
-              "/api/setup/test-ai": test_ai, "/api/setup/finish": finish}
+              "/api/setup/test-ai": test_ai, "/api/setup/finish": finish, "/api/setup/signin": signin,
+              "/api/setup/google-client": google_client}
     fn = routes.get(path)
     if not fn:
         return 404, {"error": "not found"}

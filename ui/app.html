@@ -2556,6 +2556,7 @@ const ragCls = r => ({Red: 'blocked', Amber: 'at_risk', Green: 'on_track'})[r] |
 const pfIds = p => (p.portfolio || []).map(r => '#' + r.id);
 function portfolioBlock(p) {
   const info = D.projects?.portfolio_info, rows = p.portfolio || [];
+  if (!info && !rows.length) return '';   // no portfolio sheet configured (config "portfolio_sheet")
   const head = `<p class="label">IT portfolio${info ? ` <span class="by" style="text-transform:none;letter-spacing:0;font-weight:400">· sheet synced ${ago(info.generated_at)}</span>` : ''}${info?.url ? ` <a class="more" href="${esc(info.url)}" target="_blank" rel="noopener" style="text-transform:none;letter-spacing:0;font-weight:500">Open sheet</a>` : ''}</p>`;
   if (!rows.length) return `<section>${head}<div class="empty small">Not in the IT portfolio. No matching entry was found${info ? ` among ${info.rows} projects` : ''}.</div></section>`;
   return `<section>${head}${rows.map(r => `<div class="pfrow" data-erow><div class="pt"><span class="st ${ragCls(r.rag)}" title="${esc(r.rag || 'No RAG')}"></span><b>#${esc(r.id)} ${esc(r.name)}</b>${r.decision === 'Yes' ? '<span class="tag action_needed">Decision</span>' : ''}</div>
