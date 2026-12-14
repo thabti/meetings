@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.8 (2026-12-14)
+
+- Changing a meeting's projects: a pencil after the project chips (instead of "Projects ▾"), and a dashed
+  "No project" chip on meetings without one. The picker says who chose (you, the AI, or nobody), lists the meeting's
+  current projects first, has a "No project" choice, creates a project from what you type, switches between this
+  meeting and the whole series, and the Save button says what it will save ("Save · 1 project", "Save · no project").
+- No project is a normal answer: the AI leaves meetings that are not clearly about a project's work unassigned
+  (1:1s, interviews, admin) instead of guessing.
+
 ## 1.0.7 (2026-12-14)
 
 - Join a meeting in one click: a Join button with the service's logo and name (Zoom, Google Meet, Teams, Webex, Slack
