@@ -12,8 +12,8 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import failures  # noqa: E402
-import llm  # noqa: E402
+from meetings.core import failures  # noqa: E402
+from meetings.core import llm  # noqa: E402
 
 GEMINI_429 = ('all providers failed: antigravity: exit 3 status ERROR: s. AGY_ERROR: {"short_error":"RESOURCE_EXHAUSTED '
               '(code 429): Individual quota reached. Please upgrade your subscription to increase your limits. Resets in '

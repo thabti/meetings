@@ -7,9 +7,9 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import dedupe_actions  # noqa: E402
-import mail_reply  # noqa: E402
-import server  # noqa: E402
+from meetings.ai import dedupe_actions  # noqa: E402
+from meetings.google import mail_reply  # noqa: E402
+from meetings.web import server  # noqa: E402
 
 
 class DedupeTests(unittest.TestCase):
@@ -65,7 +65,7 @@ if __name__ == "__main__":
 
 class GeminiNoNotesTests(unittest.TestCase):
     def test_no_summary_without_transcript_is_skipped_not_failed(self):
-        import gemini_sync
+        from meetings.sources import gemini_sync
         doc = {"id": "abc", "title": "UX - Catch-up - 2026/12/09 15:00 GMT+03:00 - Notes by Gemini"}
         x = {"headline": "", "topics": [], "next_steps": [], "details": [], "attendees": [], "title": "UX"}
         with self.assertRaises(gemini_sync.NoNotes):

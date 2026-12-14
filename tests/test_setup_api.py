@@ -13,8 +13,8 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import paths  # noqa: E402
-import setup_api  # noqa: E402
+from meetings.core import paths  # noqa: E402
+from meetings.web import setup_api  # noqa: E402
 
 
 class SetupApiBase(unittest.TestCase):

@@ -17,8 +17,8 @@ import zipfile
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import digest  # noqa: E402
-import watch_folder as wf  # noqa: E402
+from meetings.core import digest  # noqa: E402
+from meetings.sources import watch_folder as wf  # noqa: E402
 
 VTT = """WEBVTT
 

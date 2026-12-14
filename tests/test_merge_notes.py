@@ -9,7 +9,7 @@ import unittest
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import merge_notes  # noqa: E402
+from meetings.ai import merge_notes  # noqa: E402
 
 LONG = "<p>" + "Decided to move work to Jira. " * 12 + "</p>"
 M = {"id": "gemini-1", "title": "NW / Acme Daily", "date": "2026-12-13", "sources": [

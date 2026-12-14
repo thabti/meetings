@@ -13,8 +13,8 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import backup  # noqa: E402
-import uninstaller  # noqa: E402
+from meetings.store import backup  # noqa: E402
+from meetings.system import uninstaller  # noqa: E402
 
 
 def touch(p, text="x"):

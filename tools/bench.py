@@ -29,8 +29,8 @@ def timeit(label, fn, n=5):
 
 
 def main():
-    import server
-    import search
+    from meetings.web import server
+    from meetings.ask import search
     notes = timeit("all_notes()", server.all_notes)
     print(f"{'':<38} {len(notes)} notes")
     timeit("calendar_events()", server.calendar_events, n=3)
@@ -40,13 +40,13 @@ def main():
     print(f"{'payload: full / light / light gz':<38} {len(full) / 1e6:.2f} MB / {len(light) / 1e6:.2f} MB / {len(gzip.compress(light, 6)) / 1e3:.0f} KB")
     timeit("search.search('checkout payment')", lambda: search.search("checkout payment"), n=5)
     try:
-        import mcp_server
+        from meetings.web import mcp_server
         mid = sorted(notes.values(), key=lambda m: str(m["date"]))[-1]["id"]
         timeit("mcp get_context(meeting)", lambda: mcp_server.get_context("meeting", mid), n=3)
     except Exception as ex:  # noqa: BLE001
         print(f"mcp get_context: skipped ({ex})")
     if "--http" in sys.argv:
-        base = "http://127.0.0.1:%d" % __import__("config").CFG.get("port", 8765)
+        base = "http://127.0.0.1:%d" % __import__("meetings.core.config", fromlist=["_"]).CFG.get("port", 8765)
         hdr = {"Host": "meeting.localhost", "Accept-Encoding": "gzip"}
 
         def get(path, extra=None):

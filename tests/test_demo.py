@@ -14,8 +14,8 @@ import unittest
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import demo  # noqa: E402
-import digest  # noqa: E402
+from meetings.sources import demo  # noqa: E402
+from meetings.core import digest  # noqa: E402
 
 
 class DemoTests(unittest.TestCase):
@@ -83,7 +83,7 @@ class DemoTests(unittest.TestCase):
             self.assertTrue(set(d["actions"]) <= keys)
 
     def test_related_meetings_share_title_people_and_project(self):
-        import meeting_links
+        from meetings.store import meeting_links
         notes = [{"id": m["anarlog_id"], "title": m["title"], "date": m["date"], "people": m["participants"]}
                  for m, _ in self.notes()]
         with open(os.path.join(self.root, "Digests", "projects", "0000-demo-projects.json"), encoding="utf-8") as f:

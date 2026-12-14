@@ -13,7 +13,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import export  # noqa: E402
+from meetings.sources import export  # noqa: E402
 
 
 class AdoptTests(unittest.TestCase):

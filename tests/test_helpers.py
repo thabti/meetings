@@ -14,12 +14,12 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import attachments  # noqa: E402
-import digest  # noqa: E402
-import enrich  # noqa: E402
-import failures  # noqa: E402
-import llm  # noqa: E402
-from mail_view import thread_id  # noqa: E402
+from meetings.ai import attachments  # noqa: E402
+from meetings.core import digest  # noqa: E402
+from meetings.ai import enrich  # noqa: E402
+from meetings.core import failures  # noqa: E402
+from meetings.core import llm  # noqa: E402
+from meetings.google.mail_view import thread_id  # noqa: E402
 
 
 class DigestTests(unittest.TestCase):

@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import people  # noqa: E402
+from meetings.core import people  # noqa: E402
 
 
 class People(unittest.TestCase):

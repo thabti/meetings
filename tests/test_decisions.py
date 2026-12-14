@@ -8,8 +8,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import datetime as dt  # noqa: E402
 
-import decisions  # noqa: E402
-import server  # noqa: E402
+from meetings.ai import decisions  # noqa: E402
+from meetings.web import server  # noqa: E402
 
 
 class Decisions(unittest.TestCase):

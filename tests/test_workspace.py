@@ -11,13 +11,13 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import enrich  # noqa: E402
-import gather  # noqa: E402
-import gemini_sync  # noqa: E402
-import transcripts  # noqa: E402
-import gws_mcp  # noqa: E402
-import mail_view  # noqa: E402
-import workspace  # noqa: E402
+from meetings.ai import enrich  # noqa: E402
+from meetings.google import gather  # noqa: E402
+from meetings.sources import gemini_sync  # noqa: E402
+from meetings.sources import transcripts  # noqa: E402
+from meetings.google import gws_mcp  # noqa: E402
+from meetings.google import mail_view  # noqa: E402
+from meetings.google import workspace  # noqa: E402
 
 HELP = """Retrieves an email thread.
 
@@ -150,7 +150,7 @@ class RouteTests(unittest.TestCase):
         cfg = json.loads(workspace.mcp_config(["gmail_get_thread"]))
         args = cfg["mcpServers"]["gws"]["args"]
         self.assertEqual(args[:3], ["-X", "utf8", "-I"])
-        self.assertTrue(args[3].endswith("gws_mcp.py"))
+        self.assertTrue(args[3].endswith("run.py") and args[4] == "gws_mcp.py")
         self.assertEqual(args[-2:], ["--allow", "gmail_get_thread"])
 
 

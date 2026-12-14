@@ -11,7 +11,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import meeting_links  # noqa: E402
+from meetings.store import meeting_links  # noqa: E402
 
 NOTES = [
     {"id": "a", "aliases": ["a-old"], "title": "Segment Snowflake events", "date": "2026-12-10", "people": ["Ana", "Bo", "Cy"],
