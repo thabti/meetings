@@ -29,6 +29,7 @@ button.go:hover, a.go:hover { opacity: .9; } button.go:disabled { opacity: .45; 
 .done { color: var(--ok); font-weight: 600; margin: 0 0 12px; }
 a { color: inherit; }
 [hidden] { display: none !important; }
+html.os-mac .win, html:not(.os-mac) .mac { display: none; }
 </style>
 </head>
 <body>
@@ -37,15 +38,16 @@ a { color: inherit; }
   <h1>Meetings</h1>
   <p class="sub">Your meeting notes, actions and projects as a desktop app.</p>
   <ul class="feat">
-    <li>Its own window, Dock icon and ⌘Tab entry, without browser tabs</li>
-    <li>A badge on the Dock icon with your open actions</li>
-    <li>Opens from Launchpad and Spotlight</li>
+    <li><span class="mac">Its own window, Dock icon and ⌘Tab entry, without browser tabs</span><span class="win">Its own window and taskbar icon, without browser tabs</span></li>
+    <li>A badge on the app icon with your open actions</li>
+    <li><span class="mac">Opens from Launchpad and Spotlight</span><span class="win">Opens from the Start menu or your app launcher</span></li>
+    <li>Works offline: it opens instantly even without internet</li>
   </ul>
 
   <!-- Chrome / Edge: real install button -->
   <div id="v-install" hidden>
     <button class="go" id="install">Install Meetings</button>
-    <p class="note">Chrome asks you to confirm, then opens the app in its own window.</p>
+    <p class="note">Chrome or Edge asks you to confirm, then opens the app in its own window.</p>
   </div>
 
   <!-- wrong address: installing needs meeting.localhost (secure) -->
@@ -58,16 +60,23 @@ a { color: inherit; }
   <div id="v-app" hidden>
     <p class="done">✓ You are in the installed app.</p>
     <a class="go" href="/">Open the dashboard</a>
-    <ol class="steps"><li>Right-click the Dock icon → <b>Options → Keep in Dock</b>.</li>
-      <li>The Dock badge is on: allow notifications when macOS asks after your first click (Settings in the sidebar to change it).</li></ol>
+    <ol class="steps"><li class="mac">Right-click the Dock icon → <b>Options → Keep in Dock</b>.</li><li class="win">Right-click the taskbar icon → <b>Pin to taskbar</b>.</li>
+      <li class="mac">The Dock badge is on: allow notifications when macOS asks after your first click (Settings in the sidebar to change it).</li></ol>
   </div>
 
   <!-- installed from this page just now, or already installed and opened in a tab -->
   <div id="v-installed" hidden>
     <p class="done">✓ Meetings is installed.</p>
     <a class="go" href="/">Open the dashboard</a>
-    <ol class="steps"><li>Right-click the Dock icon → <b>Options → Keep in Dock</b>.</li>
-      <li>The Dock badge is on: allow notifications when macOS asks after your first click in the app.</li></ol>
+    <ol class="steps"><li class="mac">Right-click the Dock icon → <b>Options → Keep in Dock</b>.</li><li class="win">Right-click the taskbar icon → <b>Pin to taskbar</b>.</li>
+      <li class="mac">The Dock badge is on: allow notifications when macOS asks after your first click in the app.</li></ol>
+  </div>
+
+  <!-- Firefox: no app install -->
+  <div id="v-firefox" hidden>
+    <p class="note" style="margin-top:0">Firefox can't install web apps. Open this page in <b>Chrome</b> or <b>Edge</b>
+      to install Meetings, or keep it in Firefox as a pinned tab (right-click the tab → <b>Pin Tab</b>).</p>
+    <a class="go" href="/">Open the dashboard</a>
   </div>
 
   <!-- Safari -->
@@ -84,6 +93,7 @@ a { color: inherit; }
   </div>
 </main>
 <script>
+if (/Mac/.test(navigator.platform || navigator.userAgent)) document.documentElement.classList.add('os-mac');
 const $ = s => document.querySelector(s);
 const show = id => document.querySelectorAll('main > div').forEach(d => d.hidden = d.id !== id);
 const port = location.port ? ':' + location.port : '';
@@ -92,6 +102,7 @@ const ua = navigator.userAgent, isSafari = /Safari/.test(ua) && !/Chrome|Chromiu
 let promptEv = null;
 
 if (standalone) show('v-app');
+else if (/Firefox\//.test(ua)) show('v-firefox');
 else if (isSafari) show('v-safari');
 else if (!window.isSecureContext || location.hostname !== 'meeting.localhost') {
   $('#hostlink').href = `http://meeting.localhost${port}/install`;

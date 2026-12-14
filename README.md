@@ -95,7 +95,7 @@ Run the same command again to upgrade; the previous version is kept.
 
 ## 🧭 Guided setup
 
-<img src="docs/screenshots/setup-signin.png" alt="The setup page: each AI tool with its install command, sign-in status and a Sign in button" width="100%">
+<img src="docs/screenshots/setup-connect.png" alt="Connect an AI: each tool with its status and one action; Claude Code mid sign-in with its link and a code box" width="100%">
 
 The setup page walks you through everything, from the browser, in a few minutes:
 
@@ -103,8 +103,9 @@ The setup page walks you through everything, from the browser, in a few minutes:
 - 📥 **Sources**: Google Meet notes, the drop folder, Anarlog, or 🎭 **demo meetings** to try it before connecting anything.
 - 🔐 **Google**: install the Google Workspace CLI, upload your OAuth client file and sign in, all from the page.
   Or use Claude's Google connectors instead. Access is always read-only.
-- 🤖 **AI**: see which of Claude Code, Codex and Gemini are installed and signed in. **Sign in** runs the tool's own
-  login for you and opens the right page; install commands for your system are one click to copy.
+- 🤖 **AI**: Claude Code, Codex and Gemini, each with its status at a glance. **Sign in** runs the tool's own login for
+  you and gives you the link (and a box for the code, if it asks). **Install** shows the right command for your system,
+  one click to copy. One tool is enough; the others become backups.
 
 Change any of it later under Settings → Setup.
 
@@ -117,6 +118,20 @@ Change any of it later under Settings → Setup.
 - 📧 Google access is read-only: Meetings never sends, deletes, labels or shares anything.
 - 🎭 Background AI jobs skip demo meetings, so trying the demo costs nothing.
 
+## 🖥️ Use it as a desktop app
+
+Meetings is a web app served by your own computer, so **Chrome or Edge can install it as an app**: its own window and
+Dock or taskbar icon, a badge with your open actions, and it opens instantly, even offline. Nothing comes from an app
+store; the app is a window onto your local dashboard.
+
+1. Open **http://meeting.localhost:8765/install** (or Settings → Desktop app → **Install…**).
+2. Click **Install Meetings** and confirm.
+3. Keep it in your Dock (macOS) or pin it to the taskbar (Windows).
+
+Why `meeting.localhost`? Browsers only install apps from secure addresses. Any `*.localhost` address counts as secure
+and always points at your own computer, so it is the same dashboard. Safari on macOS: **File → Add to Dock**.
+Firefox can't install web apps; use a pinned tab.
+
 ## ⌨️ Everyday commands
 
 ```sh
@@ -126,6 +141,37 @@ meetings stop | start | restart
 meetings upgrade
 meetings uninstall  # removes the background service; your notes stay
 ```
+
+## 🧹 Uninstall
+
+Meetings never deletes your files, and neither does its uninstaller. Removing it takes three steps:
+
+**1. Stop the background service**
+
+```sh
+meetings uninstall
+```
+
+This unregisters the background jobs (launchd on macOS, the systemd user service on Linux, Task Scheduler on
+Windows) and prints the folders below. If the `meetings` command is gone, run the uninstaller directly:
+`sh ~/Library/Application\ Support/Meetings/app/uninstall.sh` (macOS), `sh ~/.local/share/meetings/app/uninstall.sh`
+(Linux) or `& "$env:LOCALAPPDATA\Meetings\app\uninstall.ps1"` (Windows PowerShell).
+
+**2. Remove the desktop app** (if you installed it): in the app window, **⋮ → Uninstall Meetings** (Chrome/Edge), or
+right-click it in the Dock / Start menu. If you added Meetings to Claude Code: `claude mcp remove meetings`.
+
+**3. Delete the folders yourself** once you're sure. Back up your notes first if you want to keep them.
+
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| App, settings, versions | `~/Library/Application Support/Meetings` | `~/.local/share/meetings` | `%LOCALAPPDATA%\Meetings` |
+| `meetings` command | `~/.local/bin/meetings` | `~/.local/bin/meetings` | `%LOCALAPPDATA%\Meetings\bin` (also remove it from your user PATH) |
+| Logs | `~/Library/Logs/Meetings` | `~/.local/state/meetings` | inside `%LOCALAPPDATA%\Meetings` |
+| Cache | `~/Library/Caches/Meetings` | `~/.cache/meetings` | inside `%LOCALAPPDATA%\Meetings` |
+| ⚠️ **Your notes** | `~/Documents/Meetings` | `~/Documents/Meetings` | `Documents\Meetings` |
+
+uv and its Python stay installed (other tools may use them); remove them with `uv python uninstall 3.12` and by
+deleting `~/.local/bin/uv` if you no longer need them.
 
 ## 📚 Learn more
 

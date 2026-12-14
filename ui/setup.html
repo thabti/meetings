@@ -114,7 +114,40 @@ input[aria-invalid=true] { border-color: var(--red); }
 .cmd { position: relative; margin: 8px 0 4px; }
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.signin { margin-top: 8px; display: grid; gap: 8px; }
+.signin { margin-top: 10px; display: grid; gap: 8px; }
+.signin:empty { display: none; }
+/* Connect an AI: one row per tool (icon, what it is, status, one action); details only when needed */
+.ready { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; margin: 0 0 18px; font-size: 14px; border: 1px solid var(--line); background: var(--soft); color: var(--text-2); }
+.ready:empty { display: none; }
+.ready .ico { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: var(--soft-2); color: var(--muted); }
+.ready.ok { background: var(--ok-bg); border-color: color-mix(in srgb, var(--green) 25%, transparent); color: var(--ok-fg); } .ready.ok .ico { background: var(--green); color: #fff; }
+.ready.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--text-2); } .ready.warn .ico { background: var(--amber); color: #fff; }
+.ready b { color: var(--text); }
+.toolhd { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px 6px; }
+.tools { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.tool:first-child { border-radius: 13px 13px 0 0; } .tool:last-child { border-radius: 0 0 13px 13px; } .tool:only-child { border-radius: 13px; }
+.tool { padding: 14px 16px; border-top: 1px solid var(--line-2); transition: background .15s; }
+.tool:first-child { border-top: 0; } .tool.on { background: color-mix(in srgb, var(--ok-bg) 45%, var(--surface)); }
+.trow { display: grid; grid-template-columns: auto 40px 1fr auto; gap: 12px; align-items: center; }
+.prio { display: grid; grid-template-rows: 14px 18px 14px; justify-items: center; width: 22px; color: var(--muted); }
+.prio .n { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; }
+.prio button { width: 22px; height: 14px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 10px; line-height: 1; border-radius: 4px; opacity: 0; cursor: pointer; }
+.tool:hover .prio button, .tool:focus-within .prio button { opacity: 1; } .prio button:hover { color: var(--text); background: var(--soft-2); } .prio button:disabled { visibility: hidden; }
+@media (hover: none) { .prio button { opacity: 1; } }
+.logo { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; font-weight: 700; font-size: 15px; letter-spacing: -.02em; color: #fff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); }
+.logo.claude { background: linear-gradient(140deg, #d97757, #b8583a); } .logo.codex { background: linear-gradient(140deg, #3b3b3b, #111); } .logo.antigravity { background: linear-gradient(140deg, #4f8cf7, #8a5cf6); }
+.tname { font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tsub { font-size: 13px; color: var(--muted); margin-top: 1px; }
+.tact { display: flex; align-items: center; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 550; padding: 2px 9px; border-radius: 20px; background: var(--soft-2); color: var(--text-2); white-space: nowrap; }
+.chip.ok { background: var(--ok-bg); color: var(--ok-fg); } .chip.warn { background: var(--warn-bg); color: var(--amber); }
+.more { position: relative; } .more > summary { list-style: none; cursor: pointer; } .more > summary::-webkit-details-marker { display: none; }
+.more .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 220px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: var(--shadow); padding: 5px; display: grid; }
+.more .menu button { text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 7px; font: inherit; font-size: 13.5px; color: var(--text); cursor: pointer; }
+.more .menu button:hover:not(:disabled) { background: var(--soft); } .more .menu button:disabled { color: var(--muted); cursor: default; }
+.more .menu small { display: block; color: var(--muted); font-size: 12px; }
+.tdetail { margin: 12px 0 0 74px; } .tdetail .msg { margin-top: 8px; }
+@media (max-width: 560px) { .trow { grid-template-columns: auto 34px 1fr; } .logo { width: 34px; height: 34px; } .tact { grid-column: 2 / -1; } .tdetail { margin-left: 0; } }
 .signin form { display: flex; gap: 8px; flex-wrap: wrap; } .signin input[type=text] { flex: 1; min-width: 180px; }
 .cmd pre { margin: 0; padding: 10px 12px; padding-right: 74px; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
 .cmd .btn { position: absolute; top: 6px; right: 6px; }
@@ -337,15 +370,17 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
     <!-- 5 AI -->
     <section data-step="ai" aria-labelledby="h-ai" hidden>
       <p class="kicker">Step 5 of 6</p>
-      <h1 id="h-ai" tabindex="-1">AI for summaries</h1>
-      <p class="lead">Meetings works without AI: your notes, search, the timeline and actions you add yourself. Summaries,
-        extracted actions and prep briefs need one of these command-line tools, signed in with your own account.</p>
-      <p class="small muted">They are tried in this order; the next one takes over when one fails or hits a usage limit.</p>
-      <div class="acts" style="margin:0 0 10px"><button class="btn sm" type="button" id="accRecheck">Check sign-in again</button>
-        <span class="small muted" id="accWhen"></span></div>
-      <div id="provList"></div>
-      <div class="acts" style="margin-top:4px"><button class="btn" type="button" id="orderSave">Save this order</button></div>
+      <h1 id="h-ai" tabindex="-1">Connect an AI</h1>
+      <p class="lead">Summaries, action items and prep briefs are written by an AI tool you already use, with your own
+        account. <b>One is enough</b>; any others become backups for when one is busy or hits a limit.</p>
+      <div class="ready" id="aiReady" role="status" aria-live="polite"></div>
+      <div class="toolhd"><span class="small muted">Used in this order</span>
+        <button class="link small" type="button" id="accRecheck">Check again</button></div>
+      <ul class="tools" id="provList" aria-label="AI tools, in the order they are used"></ul>
+      <p class="small muted" id="accWhen" style="margin:6px 0 0"></p>
       <div class="msg" id="orderMsg" role="status" aria-live="polite"></div>
+      <p class="small muted" style="margin-top:14px">No AI at all? Meetings still works: your notes, search, the timeline, connected meetings and the actions you add yourself.</p>
+      <button class="btn" type="button" id="orderSave" hidden>Save this order</button>
     </section>
 
     <!-- 6 Done -->
@@ -621,40 +656,61 @@ function signinHtml(tool) {
   if (st.state === 'starting') return '<div class="msg info">Starting the sign-in… (a few seconds)</div>';
   if (st.state === 'waiting') return `<div class="msg info">${st.url ? `Open the sign-in page and approve: <a class="btn sm primary" href="${esc(st.url)}" target="_blank" rel="noopener noreferrer">Open sign-in page</a> <button class="link" type="button" data-copytxt="${esc(st.url)}">Copy link</button>` : 'Waiting for the sign-in page…'}</div>
     <form data-sicode="${tool}"><input type="text" name="code" autocomplete="off" placeholder="If the page shows a code, paste it here" aria-label="Code from the sign-in page"><button class="btn sm" type="submit">Send code</button><button class="btn sm" type="button" data-sicancel="${tool}">Cancel</button></form>`;
-  if (st.state === 'done') return '<div class="msg">Signed in.</div>';
+  if (st.state === 'done') return '';   // the green Connected chip says it
   if (st.state === 'failed') return `<div class="msg err">Sign-in didn't finish: ${esc(st.error || 'unknown error')}</div>`;
   return '';
 }
+const TAG = {claude: 'Anthropic · uses your Claude plan or API key', codex: 'OpenAI · uses your ChatGPT plan or API key', antigravity: 'Google · Gemini through the Antigravity CLI'};
+const LOGO = {claude: 'C', codex: '>_', antigravity: 'G'};
+const openRows = new Set();   // tools whose install steps are expanded
+function toolState(p) {
+  const key = ACC_KEY[p], a = ACC?.[key], t = (ST?.tools || {})[PROV[p].tool] || {};
+  const installed = a ? a.installed : t.installed, signed = a?.signed_in;
+  const canSign = key === 'claude' || key === 'codex';
+  const ready = installed && (signed === true || (signed == null && !canSign));
+  return {key, a, installed, signed, canSign, ready, version: a?.version || t.version};
+}
+function renderReady() {
+  const el = $('#aiReady'); if (!ACC) { el.className = 'ready'; el.innerHTML = '<span class="ico">…</span><span>Checking which AI tools are installed and signed in…</span>'; return; }
+  const ready = order.filter(p => toolState(p).ready);
+  if (ready.length) { el.className = 'ready ok';
+    el.innerHTML = `<span class="ico">✓</span><span><b>You're set.</b> ${esc(PROV[ready[0]].name)} writes your summaries${ready.length > 1 ? `; ${ready.slice(1).map(p => esc(PROV[p].name)).join(' and ')} ${ready.length > 2 ? 'are' : 'is'} the backup` : ''}.</span>`; }
+  else { el.className = 'ready warn';
+    el.innerHTML = '<span class="ico">!</span><span><b>Connect one tool</b> to get summaries and action items. Installing takes a minute; then press Sign in.</span>'; }
+}
 function renderProviders() {
   if (!ST) return;
-  const t = ST.tools || {};
-  $('#accWhen').textContent = ACC ? '' : 'Checking sign-in…';
+  renderReady();
+  $('#accWhen').textContent = '';
   $('#provList').innerHTML = order.map((p, i) => {
-    const P = PROV[p], tool = t[P.tool] || {}, r = provRes[p], key = ACC_KEY[p], a = ACC?.[key];
-    const inst = a ? a.installed : tool.installed;
-    const signed = a?.signed_in, canSign = key === 'claude' || key === 'codex';
-    const state = !inst ? '<span class="pill">Not installed</span>' : signed ? `<span class="pill ok">Signed in${a.detail ? ' · ' + esc(a.detail) : ''}</span>`
-      : signed === false ? '<span class="pill warn">Not signed in</span>' : `<span class="pill ok">Installed${tool.version ? ' ' + esc(tool.version) : ''}</span>`;
-    return `<div class="box prov" data-prov="${p}">
-      <div class="order">
-        <button class="btn sm icon" type="button" data-move="-1" aria-label="Move ${esc(P.name)} up" ${i === 0 ? 'disabled' : ''}>↑</button>
-        <span class="rank" aria-hidden="true">${i + 1}</span>
-        <button class="btn sm icon" type="button" data-move="1" aria-label="Move ${esc(P.name)} down" ${i === order.length - 1 ? 'disabled' : ''}>↓</button>
+    const P = PROV[p], st = toolState(p), r = provRes[p], key = st.key;
+    const chip = !ACC ? '' : !st.installed ? '<span class="chip">Not installed</span>'
+      : st.signed === true ? `<span class="chip ok">✓ Connected${st.a?.detail ? ' · ' + esc(st.a.detail) : ''}</span>`
+      : st.signed === false ? '<span class="chip warn">Not signed in</span>' : `<span class="chip ok">✓ Installed${st.version ? ' · ' + esc(st.version) : ''}</span>`;
+    const open = openRows.has(p) || (!st.installed && ACC && !order.some(q => toolState(q).ready) && i === 0);
+    const anyReady = order.some(q => toolState(q).ready);
+    const primary = !ACC ? '' : !st.installed ? `<button class="btn sm ${open || anyReady ? '' : 'primary'}" type="button" data-toggle="${p}" aria-expanded="${open}">${open ? 'Hide steps' : 'Install'}</button>`
+      : st.canSign && st.signed !== true ? `<button class="btn sm primary" type="button" data-signin="${key}">Sign in</button>` : '';
+    const menu = `<details class="more"><summary class="btn sm icon" aria-label="More for ${esc(P.name)}">⋯</summary><div class="menu">
+        ${st.canSign && st.installed ? `<button type="button" data-signin="${key}">${st.signed ? 'Sign in again' : 'Sign in'}<small>Runs ${key === 'claude' ? 'claude auth login' : 'codex login'} for you</small></button>` : ''}
+        <button type="button" data-check>Check the command<small>Finds it and reads its version (free)</small></button>
+        <button type="button" data-test ${st.installed ? '' : 'disabled'}>Test with a tiny request<small>One real request; uses a few tokens</small></button>
+        ${st.installed ? `<button type="button" data-toggle="${p}">${open ? 'Hide' : 'Show'} install steps<small>For reinstalling or another computer</small></button>` : ''}
+      </div></details>`;
+    const detail = [
+      open ? `<div class="small">${st.installed ? 'Install' : 'Install it with one of these, then press <b>Check again</b> above'}:</div>${cmdsHtml(st.a, `<div class="small">${P.hint}</div>`)}`
+        + (p === 'antigravity' ? '<div class="small muted">Then run <code>agy</code> once in a terminal to sign in.</div>' : '') : '',
+      st.canSign ? `<div class="signin">${signinHtml(key)}</div>` : '',
+      r ? `<div class="msg ${r.kind}" role="status">${esc(r.text)}</div>` : ''].join('');
+    return `<li class="tool ${st.ready ? 'on' : ''}" data-prov="${p}">
+      <div class="trow">
+        <div class="prio"><button type="button" data-move="-1" aria-label="Use ${esc(P.name)} earlier" ${i === 0 ? 'disabled' : ''}>▲</button><span class="n" aria-label="Position ${i + 1}">${i + 1}</span><button type="button" data-move="1" aria-label="Use ${esc(P.name)} later" ${i === order.length - 1 ? 'disabled' : ''}>▼</button></div>
+        <div class="logo ${p}" aria-hidden="true">${LOGO[p]}</div>
+        <div><div class="tname">${esc(P.name)} ${chip}</div><div class="tsub">${TAG[p]}</div></div>
+        <div class="tact">${primary}${menu}</div>
       </div>
-      <div>
-        <h2>${esc(P.name)} ${state}</h2>
-        ${!inst ? `<div class="small">Install it, then press <b>Check sign-in again</b>:</div>${cmdsHtml(a, `<div class="small">${P.hint}</div>`)}`
-          : !signed && canSign ? `<div class="small">Sign in with your own ${key === 'claude' ? 'Claude (or Anthropic Console)' : 'ChatGPT (or OpenAI)'} account. Meetings runs <code>${key === 'claude' ? 'claude auth login' : 'codex login'}</code> for you.</div>`
-          : a?.detail && !signed ? `<div class="small muted">${esc(a.detail)}</div>` : ''}
-        <div class="acts">
-          ${inst && canSign ? `<button class="btn sm ${signed ? '' : 'primary'}" type="button" data-signin="${key}">${signed ? 'Sign in again' : 'Sign in'}</button>` : ''}
-          <button class="btn sm" type="button" data-check>Check</button>
-          <button class="btn sm" type="button" data-test ${inst ? '' : 'disabled'}>Test with a tiny request</button>
-          <span class="small muted">The test makes one real request and uses a few tokens.</span>
-        </div>
-        ${canSign ? `<div class="signin">${signinHtml(key)}</div>` : ''}
-        ${r ? `<div class="msg ${r.kind}" role="status">${esc(r.text)}</div>` : ''}
-      </div></div>`;
+      ${detail.trim() ? `<div class="tdetail">${detail}</div>` : ''}
+    </li>`;
   }).join('');
 }
 async function loadAccounts(refresh) {
@@ -675,6 +731,7 @@ async function signinPoll(tool, body) {
   if (SI[tool].state === 'starting' || SI[tool].state === 'waiting') siTimer[tool] = setTimeout(() => signinPoll(tool), 2000);
   else if (SI[tool].state === 'done') loadAccounts(true);
 }
+document.addEventListener('click', e => document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }));
 $('#accRecheck').addEventListener('click', () => { ACC = null; renderProviders(); loadAccounts(true); });
 $('#provList').addEventListener('submit', e => {
   const f = e.target.closest('[data-sicode]'); if (!f) return;
@@ -683,6 +740,9 @@ $('#provList').addEventListener('submit', e => {
   signinPoll(f.dataset.sicode, {action: 'send', text: code});
 });
 $('#provList').addEventListener('click', e => {
+  if (e.target.closest('.menu button')) e.target.closest('details.more')?.removeAttribute('open');
+  const tg = e.target.closest('[data-toggle]');
+  if (tg) { const p = tg.dataset.toggle; openRows.has(p) ? openRows.delete(p) : openRows.add(p); renderProviders(); return; }
   const s1 = e.target.closest('[data-signin]'); if (s1) return signinPoll(s1.dataset.signin, {action: 'start'});
   const c1 = e.target.closest('[data-sicancel]'); if (c1) return signinPoll(c1.dataset.sicancel, {action: 'cancel'});
 });
@@ -701,7 +761,7 @@ $('#provList').addEventListener('click', async e => {
     const i = order.indexOf(p), j = i + Number(b.dataset.move);
     if (j < 0 || j >= order.length) return;
     [order[i], order[j]] = [order[j], order[i]]; touched.order = true;
-    renderProviders(); msg('#orderMsg', orderDirty() ? 'Order changed: save it, or press Continue.' : '', 'info');
+    renderProviders(); saveOrder();
     document.querySelector(`[data-prov="${p}"] [data-move="${b.dataset.move}"]:not(:disabled)`)?.focus()
       || document.querySelector(`[data-prov="${p}"] [data-move]:not(:disabled)`)?.focus();
     return;
@@ -720,7 +780,7 @@ async function saveOrder() {
   msg('#orderMsg', 'Saving…', 'info');
   const r = await api('/api/setup/config', {llm_order: order});
   if (!r.ok) { msg('#orderMsg', errText(r.data), 'err'); return false; }
-  afterSave(r.data); touched.order = false; msg('#orderMsg', 'Order saved.'); return true;
+  afterSave(r.data); touched.order = false; msg('#orderMsg', ''); renderReady(); return true;
 }
 $('#orderSave').addEventListener('click', saveOrder);
 
