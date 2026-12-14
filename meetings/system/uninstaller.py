@@ -117,7 +117,8 @@ def safe_to_remove(key, path):
             return False, "not the meetings command"
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
-                mine = os.path.join(paths.APP_HOME, "") in f.read()
+                text = f.read().replace("\\", "/")
+            mine = paths.APP_HOME.replace("\\", "/").rstrip("/") + "/" in text   # any separator, any OS
         except OSError:
             mine = False
         if not mine:
