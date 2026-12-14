@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2 (2026-12-14)
+
+- Chrome recognises Meetings as an installable app again: the 128, 192, 256 and 512 px icons ship with the repo
+  (`brand/icons/`); they used to come from a git-ignored folder, so GitHub installs served errors and Chrome hid Install.
+- Setup and the first time you open the dashboard in a browser tab offer to install it as an app (its own window, Dock
+  icon and ⌘Tab entry). Chrome shows its own install dialog; Safari shows File → Add to Dock. "Not now" in the
+  dashboard is remembered.
+
 ## 1.0.1 (2026-12-14)
 
 - Installing over an existing Meetings is a clear upgrade: it shows the old and new version, backs up first, keeps

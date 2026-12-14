@@ -532,6 +532,13 @@ details.brief .sub { font-size: 10.5px; font-weight: 600; text-transform: upperc
 .srfbar button.rfm:disabled svg { animation: rfspin 1s linear infinite; }
 .pn button.rfm:disabled { opacity: 1; cursor: default; } .pn button.rfm:disabled svg { animation: rfspin 1s linear infinite; }
 @keyframes rfspin { to { transform: rotate(360deg); } }
+.instp { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; align-items: center; gap: 12px; max-width: 460px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 12px 32px -18px rgba(40,30,10,.25); }
+.instp img { width: 36px; height: 36px; border-radius: 8px; flex: none; }
+.instp div { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; color: var(--text); }
+.instp div span { display: block; color: var(--muted); font-size: 12px; }
+.instp .btn2 { height: 30px; flex: none; }
+.instp .btn2.pri { background: var(--text); color: var(--bg); border-color: var(--text); }
+@media (max-width: 560px) { .instp { left: 16px; right: 16px; max-width: none; } }
 .btn2 { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--text); text-decoration: none; font-size: 12.5px; font-weight: 500; padding: 3px 10px; border-radius: 6px; }
 .btn2:hover { background: var(--soft); }
 .refresh { position: relative; }
@@ -1975,6 +1982,30 @@ async function saveLinks(kind, id, add, remove) {
   applyLinks(`${kind}:${id}`, add, remove); render(); saveSnap();
 }
 let linkPicker = null;
+/* First open in a browser tab: offer once to install the dashboard as an app (Chrome: beforeinstallprompt; Safari: Add to Dock). */
+(() => {
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+  const KEY = 'mtg-install-asked', asked = () => { try { return localStorage.getItem(KEY); } catch { return '1'; } };
+  if (asked()) return;
+  const ua = navigator.userAgent, safari = /Safari/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua);
+  let ev = null, box = null;
+  const done = () => { try { localStorage.setItem(KEY, new Date().toISOString()); } catch {} box?.remove(); box = null; };
+  const show = () => {
+    if (box || asked()) return;
+    box = document.createElement('div'); box.className = 'instp'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Install Meetings');
+    box.innerHTML = `<img src="/icons/128.png" alt=""><div><b>Install Meetings as an app</b><span>${ev ? 'Its own window, Dock icon and ⌘Tab entry, with your open actions on the icon.' : 'In Safari: File → Add to Dock.'}</span></div>`
+      + (ev ? '<button class="btn2 pri" data-inst>Install</button>' : '') + '<button class="btn2" data-instno>Not now</button>';
+    box.addEventListener('click', async e => {
+      if (e.target.closest('[data-instno]')) return done();
+      if (!e.target.closest('[data-inst]') || !ev) return;
+      ev.prompt(); const {outcome} = await ev.userChoice; ev = null; if (outcome === 'accepted') done();
+    });
+    document.body.append(box);
+  };
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; setTimeout(show, 1500); });
+  addEventListener('appinstalled', done);
+  if (safari) setTimeout(show, 1500);
+})();
 function toast(msg) {  // a short confirmation at the bottom of the page
   let t = $('#toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
   t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2200);

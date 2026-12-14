@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Set up Meetings</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#fffefa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#161512" media="(prefers-color-scheme: dark)">
 <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -203,6 +204,12 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
   .nav .btn.primary { flex: 1; }
   dl.sum { grid-template-columns: 1fr; gap: 2px; } dl.sum dd { margin-bottom: 8px; }
 }
+/* install as an app (Chrome: its own window and Dock icon) */
+.inst { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.inst[hidden] { display: none; }
+.inst img { width: 36px; height: 36px; border-radius: 8px; flex: none; }
+.inst div { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; }
+.inst div span { display: block; color: var(--muted); font-size: 12.5px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -214,6 +221,13 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
     <span class="sp"></span>
     <span class="muted" id="hdrState">Setup</span>
   </header>
+
+  <div class="inst" id="inst" role="region" aria-label="Install the app" hidden>
+    <img src="/icons/128.png" alt="">
+    <div><b>Install Meetings as an app</b><span id="instHow">Its own window, Dock icon and ⌘Tab entry.</span></div>
+    <button class="btn primary sm" type="button" id="instGo" hidden>Install</button>
+    <button class="btn sm" type="button" id="instNo">Not now</button>
+  </div>
 
   <nav aria-label="Setup steps">
     <ol class="prog" id="prog"></ol>
@@ -890,6 +904,22 @@ $('#skip').addEventListener('click', () => show(step + 1));
 const start = STEPS.findIndex(s => '#' + s.id === location.hash);
 show(start >= 0 ? start : 0, false);
 loadStatus(false).then(() => { loadBackups(); if (start < 0 && ST?.setup_done) show(1, false); });
+// Offer to install the dashboard as an app (Chrome fires beforeinstallprompt when it can be installed; Safari: Add to Dock)
+(() => {
+  const bar = document.getElementById('inst'), go = document.getElementById('instGo');
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return;
+  const ua = navigator.userAgent, safari = /Safari/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua);
+  let ev = null;
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); ev = e; go.hidden = false; bar.hidden = false; });
+  if (safari) { document.getElementById('instHow').textContent = 'In Safari: File → Add to Dock.'; bar.hidden = false; }
+  go.addEventListener('click', async () => {
+    if (!ev) return; go.disabled = true; ev.prompt();
+    const {outcome} = await ev.userChoice; ev = null;
+    if (outcome === 'accepted') bar.hidden = true; else go.disabled = false;
+  });
+  document.getElementById('instNo').addEventListener('click', () => { bar.hidden = true; });
+  addEventListener('appinstalled', () => { bar.hidden = true; });
+})();
 </script>
 </body>
 </html>

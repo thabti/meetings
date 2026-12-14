@@ -1786,11 +1786,11 @@ class H(BaseHTTPRequestHandler):
                     # lets the /install page see that the app is already installed
                     "related_applications": [{"platform": "webapp", "url": f"http://{self.headers.get('Host', '')}/manifest.webmanifest"}],
                     "icons": [{"src": f"/icons/{s}.png", "sizes": f"{s}x{s}", "type": "image/png", "purpose": "any"}
-                              for s in (128, 256, 512, 1024)]}), "application/manifest+json")
-            elif re.fullmatch(r"/icons/(128|256|512|1024)\.png", path):
+                              for s in (128, 192, 256, 512, 1024)]}), "application/manifest+json")
+            elif re.fullmatch(r"/icons/(128|192|256|512|1024)\.png", path):
+                # brand/icons/*.png are tracked in git (Chrome needs 192 and 512 to offer Install); 1024 is the master
                 s = int(path.split("/")[-1][:-4])
-                f = os.path.join(HERE, "brand", "icon-1024.png" if s == 1024 else
-                                 f"Meetings.iconset/icon_{s // 2}x{s // 2}@2x.png" if s > 128 else "Meetings.iconset/icon_128x128.png")
+                f = os.path.join(HERE, "brand", "icon-1024.png" if s == 1024 else f"icons/{s}.png")
                 with open(f, "rb") as fh:
                     self.send(200, fh.read(), "image/png")
             elif path == "/api/data":
