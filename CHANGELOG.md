@@ -1,0 +1,38 @@
+# Changelog
+
+## 1.0.0 (2026-12-14)
+
+The first public release.
+
+### Meetings
+- 📝 Meeting pages: summary, decisions, action items with owners, transcript, related email and files, web references.
+  Two recordings of one meeting (e.g. Google Meet and Anarlog) are combined into one summary.
+- ✅ One action list across all meetings: pins, owners, due dates, duplicates merged.
+- 📁 Projects grouped automatically, with status, risks, next steps and a project chat; create your own projects;
+  assign a meeting to several projects.
+- 🔗 Connected meetings: link related meetings with the chain icon; suggestions without AI; linked context flows into
+  chat, prep briefs and the MCP server.
+- 🗓️ Prep briefs, a day strip to move between meetings, a timeline, full-text search and cited answers ("Ask").
+- 🔌 MCP server for Claude Code, Codex and other AI apps.
+- 📴 Works offline; installable as a desktop app from Chrome or Edge.
+
+### Sources and AI
+- Google Meet "Notes by Gemini", a drop folder for Zoom / Teams / Otter / Fireflies / plain-text exports, Anarlog on
+  macOS, and demo meetings to try it without any account.
+- Claude Code, Codex or Gemini (Antigravity), in the order you choose, with a work queue, priorities and a daily
+  AI budget. Background AI work never runs on demo meetings.
+- Google access is read-only, through the Google Workspace CLI or Claude's Google connectors.
+
+### Install, setup, backup
+- One-line installers for macOS, Linux (`install.sh`) and Windows (`install.ps1`): no admin rights, their own Python
+  (uv), a per-user background service (launchd, systemd, Task Scheduler).
+- Guided setup page: name and folders, note sources, Google (upload your OAuth client, sign in), and each AI tool's
+  install command and sign-in from the page.
+- Verified backups every 3 hours and before every upgrade, on every system, to a folder you choose.
+- Restore from any backup file: on the setup page, with `meetings restore`, or in Settings. Adds only what is missing.
+- `meetings uninstall`: stops the service, offers a fresh backup, asks before removing each part; keeps everything by
+  default.
+
+### License
+- Source-available under the PolyForm Noncommercial License 1.0.0: free for personal and noncommercial use; a
+  commercial license for use at or for a company.

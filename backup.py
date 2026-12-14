@@ -7,7 +7,9 @@ Usage: backup.py --now            back up now (skipped when nothing changed sinc
        backup.py --force          back up even if nothing changed
        backup.py --list           list backups
        backup.py --verify FILE    check a backup against its manifest
-       backup.py --restore FILE   restore MISSING data from a backup (never overwrites or deletes anything)
+       backup.py --find           backups found on this computer (backups folder, Desktop, Downloads)
+       backup.py --restore FILE   restore MISSING data from a backup (a name, or the full path of any backup file);
+                                  never overwrites or deletes anything
 
 A backup is one file: <iCloud Drive or next to the notes folder>/Meetings Backups/meeting-notes-<YYYYmmdd-HHMMSS>.tar.gz containing
   Meeting-Notes/...      every file of the notes folder (notes, summaries, actions, projects, logs, transcripts…)
@@ -173,10 +175,72 @@ def _ensure_local(path):
 
 
 def _resolve(name):
-    base = os.path.basename(str(name))
+    """A backup in the backups folder by its name, or any backup file by its full path (e.g. one you moved, or the
+    final backup the uninstaller left on your Desktop)."""
+    name = os.path.expanduser(str(name or "").strip().strip('"'))
+    if os.path.isabs(name) and os.path.isfile(name):
+        if not name.endswith(".tar.gz"):
+            raise ValueError("a Meetings backup is a .tar.gz file")
+        return name
+    base = os.path.basename(name)
     if not NAME.match(base):
         raise ValueError("not a backup file name")
     return os.path.join(DEST, base)
+
+
+def find_backups(extra=()):
+    """Backups this computer can see: the backups folder, the uninstaller's "Meetings final backup" folders on the
+    Desktop / in the home folder, Downloads, and any extra folders. Newest first; each {path, file, created, counts}."""
+    home = os.path.expanduser("~")
+    folders = [DEST, *extra, os.path.join(home, "Downloads")]
+    for base in (os.path.join(home, "Desktop"), home):
+        try:
+            folders += [os.path.join(base, d) for d in os.listdir(base) if d.startswith("Meetings final backup")]
+        except OSError:
+            pass
+    seen, out = set(), []
+    for d in dict.fromkeys(folders):
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for f in names:
+            p = os.path.join(d, f)
+            if not NAME.match(f) or p in seen:
+                continue
+            seen.add(p)
+            row = {"path": p, "file": f, "folder": d, "bytes": os.path.getsize(p),
+                   "created": dt.datetime.strptime(NAME.match(f).group(1), "%Y%m%d-%H%M%S").astimezone().isoformat(timespec="seconds")}
+            try:
+                m = read_manifest(p)
+                row.update({"host": m.get("host"), "counts": m.get("counts")})
+            except (OSError, KeyError, ValueError, tarfile.TarError):
+                row["error"] = "unreadable"
+            out.append(row)
+    return sorted(out, key=lambda r: r["file"], reverse=True)
+
+
+def _merge_config(data, rep):
+    """Settings from the backup that this computer doesn't have yet are added; settings you already have stay."""
+    try:
+        theirs = json.loads(data.decode("utf-8"))
+    except ValueError:
+        rep["kept_local"].append("app/config.json (unreadable in the backup)")
+        return
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            mine = json.load(f)
+    except (OSError, ValueError):
+        rep["kept_local"].append("app/config.json (the local one is unreadable; left as it is)")
+        return
+    new = {k: v for k, v in theirs.items() if k not in mine and k != "port"}
+    if not new:
+        return
+    tmp = CONFIG + f".restore-{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({**mine, **new}, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, CONFIG)   # config.json is the app's own settings file; only keys it lacked were added
+    rep["settings_added"] = sorted(new)
 
 
 def read_manifest(path):
@@ -239,10 +303,17 @@ def status():
 
 def restore(name):
     """Add what is missing locally from a backup. Never overwrites or deletes."""
-    path = _resolve(name)
+    try:
+        path = _resolve(name)
+    except ValueError as ex:
+        return {"ok": False, "error": str(ex)}
     if not _ensure_local(path):
         return {"ok": False, "error": "the backup is in iCloud but not downloaded yet (needs internet)"}
-    rep = {"ok": True, "file": os.path.basename(path), "added_files": [], "appended_lines": {}, "kept_local": []}
+    v = verify(path)
+    if not v.get("ok"):
+        return {"ok": False, "error": f"this backup did not pass its check: {v.get('error') or 'damaged'}"}
+    rep = {"ok": True, "file": os.path.basename(path), "path": path, "added_files": [], "appended_lines": {},
+           "kept_local": [], "settings_added": []}
     with tarfile.open(path, "r:gz") as tar:
         names = set(tar.getnames())   # newer backups also record exactly what was archived, at the end
         m = json.load(tar.extractfile("manifest-final.json" if "manifest-final.json" in names else "manifest.json"))
@@ -255,6 +326,11 @@ def restore(name):
                     continue  # never write outside the notes folder
             elif a == "app/config.json":
                 dst = CONFIG
+                if os.path.exists(dst):   # a new install already has one: add the settings it lacks
+                    data = tar.extractfile(a).read()
+                    if hashlib.sha256(data).hexdigest() == f["sha256"]:
+                        _merge_config(data, rep)
+                    continue
             else:
                 continue
             data = tar.extractfile(a).read()
@@ -279,6 +355,7 @@ def restore(name):
                 rep["kept_local"].append(a)
     rep["summary"] = (f"{len(rep['added_files'])} files added, "
                       f"{sum(rep['appended_lines'].values())} log lines added, "
+                      + (f"{len(rep['settings_added'])} settings added, " if rep["settings_added"] else "") +
                       f"{len(rep['kept_local'])} local files kept as they are")
     return rep
 
@@ -291,6 +368,9 @@ if __name__ == "__main__":
         r = backup(force=a[0] == "--force")
         print(json.dumps(r, indent=1))
         sys.exit(0 if r.get("ok") else 1)
+    elif a[0] == "--find":
+        for r in find_backups():
+            print(r["path"], (r.get("counts") or {}).get("notes", "?"), "notes", r.get("host", ""))
     elif a[0] == "--list":
         for r in list_backups():
             print(r["file"], r.get("bytes", "in iCloud"), (r.get("counts") or {}).get("files", ""), r.get("host", ""))

@@ -116,6 +116,14 @@ input[aria-invalid=true] { border-color: var(--red); }
 label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .signin { margin-top: 10px; display: grid; gap: 8px; }
 .signin:empty { display: none; }
+.restore { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: var(--surface); }
+.restore > summary { cursor: pointer; padding: 12px 0; font-size: 14px; color: var(--text-2); list-style: none; }
+.restore > summary::-webkit-details-marker { display: none; } .restore > summary::before { content: '↺  '; color: var(--accent); font-weight: 700; }
+.restore[open] { padding-bottom: 14px; }
+.bklist { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; gap: 6px; }
+.bklist li.bk { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 9px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--soft); }
+.bklist .when { font-weight: 600; font-size: 14px; } .bklist .meta { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.bkother .row { display: flex; gap: 8px; margin-top: 4px; } .bkother input { flex: 1; min-width: 0; }
 /* Connect an AI: one row per tool (icon, what it is, status, one action); details only when needed */
 .ready { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; margin: 0 0 18px; font-size: 14px; border: 1px solid var(--line); background: var(--soft); color: var(--text-2); }
 .ready:empty { display: none; }
@@ -226,6 +234,18 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
         summaries run through the command-line tools you choose and sign in to yourself.</div>
       <div class="note"><b>License.</b> Free for personal and non-commercial use under the PolyForm Noncommercial license.
         Organisations and commercial use need a commercial license.</div>
+      <details class="restore" id="restoreBox">
+        <summary><b>Coming back?</b> Restore your notes and settings from a backup</summary>
+        <p class="small">Meetings adds everything this computer is missing from the backup: notes, summaries, actions,
+          projects and settings. Nothing here is overwritten.</p>
+        <ul class="bklist" id="bkList"><li class="small muted">Looking for backups…</li></ul>
+        <form id="bkOther" class="bkother">
+          <label class="small" for="bkPath">Another backup file (full path, ends in <code>.tar.gz</code>)</label>
+          <div class="row"><input type="text" id="bkPath" spellcheck="false" autocapitalize="off" placeholder="/path/to/meeting-notes-20261201-090000.tar.gz">
+            <button class="btn sm" type="submit">Restore</button></div>
+        </form>
+        <div class="msg" id="bkMsg" role="status" aria-live="polite"></div>
+      </details>
       <p class="small muted" id="envLine" style="margin-top:14px"></p>
       <div class="msg err" id="envMsg" role="alert"></div>
     </section>
@@ -489,7 +509,7 @@ async function loadStatus(refresh) {
 function fill() {
   const s = ST, set = s.settings || {};
   $('#hdrState').textContent = s.setup_done ? 'Settings' : 'Setup';
-  const env = [`${s.os}`, `Python ${s.python}`];
+  const env = [`Meetings ${s.version || ''}`.trim(), `${s.os}`, `Python ${s.python}`];
   $('#envLine').textContent = 'This computer: ' + env.join(' · ');
   const problems = [];
   if (!s.python_ok) problems.push('Meetings needs Python 3.12 or newer (the installer brings its own).');
@@ -742,6 +762,35 @@ async function signinPoll(tool, body) {
   else if (SI[tool].state === 'done') loadAccounts(true);
 }
 document.addEventListener('click', e => document.querySelectorAll('details.more[open]').forEach(d => { if (!d.contains(e.target)) d.removeAttribute('open'); }));
+/* ---------- restore from a backup (welcome step) ---------- */
+let bkLoaded = false;
+async function loadBackups() {
+  bkLoaded = true;
+  const r = await api('/api/setup/backups');
+  const list = r.ok ? r.data.backups || [] : [];
+  $('#bkList').innerHTML = list.length ? list.slice(0, 6).map(b => {
+    const c = b.counts || {}, d = new Date(b.created);
+    return `<li class="bk"><div><div class="when">${esc(d.toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'}))} · ${esc(d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}))}</div>
+      <div class="meta">${b.error ? 'unreadable' : `${c.notes ?? '?'} notes · ${(b.bytes / 1e6).toFixed(1)} MB${b.host ? ' · from ' + esc(b.host) : ''}`}<br>${esc(b.folder)}</div></div>
+      <button class="btn sm primary" type="button" data-restore="${esc(b.path)}" ${b.error ? 'disabled' : ''}>Restore</button></li>`; }).join('')
+    : `<li class="small muted">No backups found${r.ok ? ` in ${esc(r.data.folder)}, the Desktop or Downloads` : ''}. Paste the path of one below.</li>`;
+  if (list.length && !ST?.setup_done) $('#restoreBox').open = true;   // a reinstall: offer it right away
+}
+async function doRestore(path, btn) {
+  if (btn) btn.disabled = true;
+  msg('#bkMsg', 'Restoring… (checking the backup first)', 'info');
+  const r = await api('/api/setup/restore', {path});
+  if (btn) btn.disabled = false;
+  if (!r.ok) return msg('#bkMsg', errText(r.data), 'err');
+  const d = r.data;
+  const el = $('#bkMsg'); el.className = 'msg';
+  el.innerHTML = `<b>Restored.</b> ${esc(d.summary)}.${(d.settings_added || []).length ? ' Your settings are back too.' : ''}
+    <div class="acts" style="margin-top:8px"><a class="btn sm primary" href="/">Open the dashboard</a><span class="small muted">or continue to check the other steps</span></div>`;
+  await loadStatus(true);
+}
+$('#restoreBox').addEventListener('toggle', () => { if ($('#restoreBox').open && !bkLoaded) loadBackups(); });
+$('#bkList').addEventListener('click', e => { const b = e.target.closest('[data-restore]'); if (b) doRestore(b.dataset.restore, b); });
+$('#bkOther').addEventListener('submit', e => { e.preventDefault(); const p = $('#bkPath').value.trim(); if (p) doRestore(p, e.submitter); });
 $('#accRecheck').addEventListener('click', () => { ACC = null; renderProviders(); loadAccounts(true); });
 $('#provList').addEventListener('submit', e => {
   const f = e.target.closest('[data-sicode]'); if (!f) return;
@@ -839,7 +888,7 @@ $('#skip').addEventListener('click', () => show(step + 1));
 
 const start = STEPS.findIndex(s => '#' + s.id === location.hash);
 show(start >= 0 ? start : 0, false);
-loadStatus(false).then(() => { if (start < 0 && ST?.setup_done) show(1, false); });
+loadStatus(false).then(() => { loadBackups(); if (start < 0 && ST?.setup_done) show(1, false); });
 </script>
 </body>
 </html>

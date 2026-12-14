@@ -91,7 +91,9 @@ That's it. No admin rights, no Docker, no database server. The installer:
 3. ⚙️ starts it in the background at login (launchd, systemd or Task Scheduler);
 4. 🌐 opens the setup page in your browser.
 
-Run the same command again to upgrade; the previous version is kept.
+Run the same command again to upgrade; it backs up first and keeps the previous version. To install a specific
+release instead of the latest code: `curl -fsSL …/install.sh | MEETINGS_REF=v1.0.0 sh` (Windows: set
+`$env:MEETINGS_REF = 'v1.0.0'` first).
 
 ## 🧭 Guided setup
 
@@ -138,6 +140,7 @@ Firefox can't install web apps; use a pinned tab.
 meetings status     # running? where are the notes, settings and logs
 meetings open       # open the dashboard
 meetings stop | start | restart
+meetings restore    # bring back notes and settings from a backup
 meetings upgrade
 meetings uninstall  # guided: backup first, then asks what to remove (keeps everything by default)
 ```
@@ -147,8 +150,21 @@ meetings uninstall  # guided: backup first, then asks what to remove (keeps ever
 Every 3 hours (when something changed) Meetings writes one verified archive of everything: notes, summaries, actions,
 projects, logs and your settings. They go to **Meetings Backups** next to your notes folder (iCloud Drive on a Mac that
 uses it). Choose another folder in setup; a synced folder (Dropbox, OneDrive, Google Drive) keeps copies off this
-computer. Upgrades take a backup first. **Settings → Backup** shows them, makes one now, and restores: a restore only
-adds what is missing, it never overwrites.
+computer. Upgrades take a backup first, and **Settings → Backup** shows them and makes one on demand.
+
+### ↺ Restore
+
+New computer, a reinstall, or a lost file? Restore brings back your notes, summaries, actions, projects and settings:
+
+- **On the setup page**: a fresh install finds your backups (in the backups folder, on the Desktop, in Downloads) and
+  offers **Restore** on the first step. Or paste the path of any backup file.
+- **In a terminal**: `meetings restore` lists the backups it finds and asks which one; `meetings restore <file>` uses
+  that file.
+- **In the app**: Settings → Backup → **Restore missing data**.
+
+Every backup is checked against its checksums before anything is restored. A restore only **adds what is missing**:
+files you don't have, log lines you don't have (ticks, owners, notes) and settings you haven't set. Nothing on this
+computer is overwritten or deleted, so it is safe to restore into a dashboard you are already using.
 
 ## 🧹 Uninstall
 
@@ -190,6 +206,7 @@ removes that Python.
 
 ## 📚 Learn more
 
+- 🆕 [What's new](CHANGELOG.md): release notes.
 - 📖 [The full guide](docs/GUIDE.md): every feature, the work queue and AI budget, MCP, Google access, offline mode, Cloud Run.
 - 🛠️ [For developers](CLAUDE.md): layout and rules (Python standard library only, append-only data, untrusted content).
   Tests: `python3 -X utf8 -I -m unittest discover -s tests`.

@@ -9,6 +9,8 @@
     meetings upgrade           download and install the newest version (keeps your notes and settings)
     meetings uninstall         stop the background jobs, offer a backup, then ask what to remove (keeps everything
                                by default; --keep-all: only stop the jobs; --dry-run: only show what would happen)
+    meetings restore [FILE]    bring back notes and settings from a backup (lists the ones it finds; adds only what
+                               is missing here, never overwrites)
     meetings version           the installed version and where it came from
 
 Installed as ~/.local/bin/meetings (macOS/Linux) or %LOCALAPPDATA%\\Meetings\\bin\\meetings.cmd (Windows), which run
@@ -113,12 +115,54 @@ def source_info():
 
 def version():
     src = source_info()
-    print(f"Meetings {os.path.basename(os.path.realpath(HERE))}")
+    print(f"Meetings {paths.app_version()} ({os.path.basename(os.path.realpath(HERE))})")
     print(f"  app     {os.path.realpath(HERE)}")
     if src:
         print(f"  source  {src.get('source', '?')} (repo {src.get('repo', '?')}, ref {src.get('ref', '?')}), "
               f"installed {src.get('installed', '?')}")
     print(f"  python  {sys.executable} ({sys.version.split()[0]})")
+
+
+def restore(argv):
+    """Pick a backup (or pass its path) and add everything this computer is missing from it."""
+    import backup
+    path = next((a for a in argv if not a.startswith("--")), "")
+    if not path:
+        found = backup.find_backups()
+        if not found:
+            print(f"No backups found in {backup.DEST}, the Desktop or Downloads.\n"
+                  "Pass the file: meetings restore /path/to/meeting-notes-YYYYmmdd-HHMMSS.tar.gz")
+            return 1
+        print("Backups found on this computer (newest first):")
+        for i, r in enumerate(found[:12], 1):
+            c = r.get("counts") or {}
+            print(f"  {i:>2}. {r['created'][:16].replace('T', ' ')}  {c.get('notes', '?')} notes  "
+                  f"{r['bytes'] / 1e6:.1f} MB  {r.get('host') or ''}\n      {r['path']}")
+        if not sys.stdin.isatty():
+            print("Run it in a terminal to choose one, or pass the file: meetings restore <path>")
+            return 1
+        a = input("Restore which one? [1] ").strip() or "1"
+        if not a.isdigit() or not 1 <= int(a) <= min(12, len(found)):
+            print("Nothing restored.")
+            return 1
+        path = found[int(a) - 1]["path"]
+    print(f"Restoring from {path}\n  into {paths.NOTES}\n  (only what is missing here is added; nothing is overwritten)")
+    if sys.stdin.isatty() and "--yes" not in argv and input("Go ahead? [Y/n] ").strip().lower() in ("n", "no"):
+        print("Nothing restored.")
+        return 0
+    r = backup.restore(path)
+    if not r.get("ok"):
+        print(f"Not restored: {r.get('error')}")
+        return 1
+    print(f"✓ {r['summary']}.")
+    if r.get("settings_added"):
+        print("  settings added: " + ", ".join(r["settings_added"]))
+    try:
+        service.backend(ctx()).restart()   # pick up restored settings
+        print(f"Dashboard restarted: {url()}")
+    except Exception:
+        print("Restart the dashboard to see everything: meetings restart")
+    return 0
 
 
 def upgrade(dry=False):
@@ -152,7 +196,7 @@ def main(argv=None):
     if cmd in ("status", ""):
         service.print_status(ctx())
         print(f"  notes      {paths.NOTES}\n  settings   {paths.CONFIG}")
-        print("\nCommands: meetings status | start | stop | restart | open | logs | upgrade | uninstall | version")
+        print("\nCommands: meetings status | start | stop | restart | open | logs | restore | upgrade | uninstall | version")
     elif cmd in ("start", "on"):
         service.backend(ctx(dry)).start()
         print(f"Started. Dashboard: {url()}")
@@ -169,6 +213,8 @@ def main(argv=None):
         logs(n, follow="-f" in argv)
     elif cmd == "upgrade":
         return upgrade(dry)
+    elif cmd == "restore":
+        return restore(argv)
     elif cmd == "uninstall":
         import uninstaller
         flags = ["--dry-run"] if dry else []

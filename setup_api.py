@@ -455,6 +455,7 @@ def status(query=None):
         "python": platform.python_version(),
         "python_ok": sys.version_info >= (3, 12),
         "app_home": _place(paths.APP_HOME),
+        "version": paths.app_version(),
         "notes": _place(paths.NOTES),
         "backups": _place(__import__("backup").DEST),
         "config": dict(_place(paths.CONFIG), error=err),
@@ -671,6 +672,32 @@ def google_client(body):
     return 200, {"ok": True, "saved": path}
 
 
+# ---------- restore from a backup (backup.py) ----------
+def backups_found():
+    import backup
+    return {"folder": backup.DEST, "backups": [{k: r.get(k) for k in ("path", "file", "folder", "created", "bytes", "host", "counts", "error")}
+                                               for r in backup.find_backups()[:20]]}
+
+
+def restore(body):
+    """{path}: a backup this page listed, or the full path of any backup file. Adds only what is missing here."""
+    import backup
+    path = str(body.get("path") or "").strip()
+    if not path:
+        return 400, {"error": "Choose a backup, or paste the full path of a backup file (.tar.gz)."}
+    if len(path) > 2048 or CTRL.search(path):
+        return 400, {"error": "That doesn't look like a file path."}
+    r = backup.restore(path)
+    if not r.get("ok"):
+        return 400, {"error": r.get("error") or "Restore failed."}
+    cfg, _err = read_config()
+    if cfg:
+        _apply_live(cfg)
+    _CACHE.clear()
+    return 200, {k: r.get(k) for k in ("ok", "file", "path", "summary", "settings_added")} | {
+        "added": len(r.get("added_files") or []), "kept": len(r.get("kept_local") or [])}
+
+
 # ---------- routing (server.py calls these) ----------
 def get(path, query=None):
     q = {k: (v[0] if isinstance(v, list) and v else v) for k, v in (query or {}).items()}
@@ -681,6 +708,8 @@ def get(path, query=None):
         return 200, _login_view(workspace.login_state())
     if path == "/api/setup/google":
         return 200, google(str(q.get("refresh", "")) in ("1", "true"))
+    if path == "/api/setup/backups":
+        return 200, backups_found()
     if path == "/api/setup/accounts":
         return 200, accounts(str(q.get("refresh", "")) in ("1", "true"))
     if path == "/api/setup/signin":
@@ -696,7 +725,7 @@ def post(path, body=None):
     body = body if isinstance(body, dict) else {}
     routes = {"/api/setup/config": save_config, "/api/setup/demo": demo_action, "/api/setup/google-login": google_login,
               "/api/setup/test-ai": test_ai, "/api/setup/finish": finish, "/api/setup/signin": signin,
-              "/api/setup/google-client": google_client}
+              "/api/setup/google-client": google_client, "/api/setup/restore": restore}
     fn = routes.get(path)
     if not fn:
         return 404, {"error": "not found"}
