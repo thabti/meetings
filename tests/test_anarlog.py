@@ -1,4 +1,4 @@
-"""Anarlog import (export.py): notes already in the folder (another install, an earlier version, a restore) are found
+"""Anarlog import (anarlog.py): notes already in the folder (another install, an earlier version, a restore) are found
 by their anarlog_id, so they are adopted instead of being written again. No Anarlog database needed.
 
 Run: python3 -X utf8 -I -m unittest discover -s tests -v      (from the repo root)
@@ -13,7 +13,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-from meetings.sources import export  # noqa: E402
+from meetings.sources import anarlog  # noqa: E402
 
 
 class AdoptTests(unittest.TestCase):
@@ -32,13 +32,13 @@ class AdoptTests(unittest.TestCase):
         note("Reviewed/b.md", '"xyz-2"', 50)
         with open(os.path.join(d, "Inbox", "plain.md"), "w") as f:
             f.write("no front matter\n")
-        with mock.patch.object(export, "OUT", d):
-            found = export.notes_on_disk()
+        with mock.patch.object(anarlog, "OUT", d):
+            found = anarlog.notes_on_disk()
         self.assertEqual(set(found), {"abc-1", "xyz-2"})
         self.assertEqual(found["abc-1"][1], newest)
 
     def test_state_lives_with_the_notes(self):
-        self.assertTrue(export.STATE.startswith(os.path.join(export.OUT, "Digests", "state")))
+        self.assertTrue(anarlog.STATE.startswith(os.path.join(anarlog.OUT, "Digests", "state")))
 
 
 if __name__ == "__main__":

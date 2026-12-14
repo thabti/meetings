@@ -8,10 +8,10 @@ work done elsewhere shows up as reference.
 Saves a NEW json file per run in <notes folder>/Digests/jira/<meeting>__<time>.json (append-only;
 the dashboard shows the newest per meeting or calendar event, at the top of the Web tab).
 
-Usage: jira.py --missing            # meetings from the last 3 days without a Jira search
-       jira.py <meeting_id> [--force]
-       jira.py --project "<name>"
-       jira.py --event <event_id>
+Usage: meetings jira.py --missing            # meetings from the last 3 days without a Jira search
+       meetings jira.py <meeting_id> [--force]
+       meetings jira.py --project "<name>"
+       meetings jira.py --event <event_id>
 """
 import datetime as dt
 import os

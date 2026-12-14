@@ -2,7 +2,7 @@
 """Save a reply (or reply-all) to an email as a Gmail DRAFT in the same thread, for the user to review and send in
 Gmail. Claude may only use Gmail create_draft: nothing is ever sent from here.
 
-Usage: mail_reply.py <request id>    (the dashboard writes Digests/mail_drafts/<id>.request.json first)
+Usage: meetings mail_reply.py <request id>    (the dashboard writes Digests/mail_drafts/<id>.request.json first)
 Saves a NEW file Digests/mail_drafts/<id>__<time>.json with the draft's link (or the error).
 """
 import datetime as dt

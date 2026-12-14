@@ -1,7 +1,6 @@
 # personal / machine-specific: never in the image
 .env
 .env.*
-!.env.example
 config.json
 exported.tsv
 *.lock
@@ -9,8 +8,8 @@ exported.tsv
 __pycache__/
 notifier/
 schemas/
-brand/Meetings.iconset/
-brand/*.icns
+meetings/ui/brand/Meetings.iconset/
+meetings/ui/brand/*.icns
 launchd/
-port80/
+deploy/
 .DS_Store

@@ -28,7 +28,7 @@ jobs:
       - name: Page scripts parse
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         run: |
-          for f in ui/app.html ui/setup.html; do
+          for f in meetings/ui/app.html meetings/ui/setup.html meetings/ui/install.html; do
             [ -f "$f" ] || continue
             node -e "new Function([...require('fs').readFileSync('$f','utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]).join('\n'))"
           done
@@ -108,7 +108,7 @@ jobs:
           MEETINGS_BACKUP_DIR: ${{ runner.temp }}/meetings-backups
         shell: bash
         run: |
-          mkdir -p "$RUNNER_TEMP/next" && cp -R . "$RUNNER_TEMP/next/app" && echo 9.9.9 > "$RUNNER_TEMP/next/app/VERSION"
+          mkdir -p "$RUNNER_TEMP/next" && cp -R . "$RUNNER_TEMP/next/app" && echo 9.9.9 > "$RUNNER_TEMP/next/app/meetings/VERSION"
           sh "$RUNNER_TEMP/next/app/install.sh" --from-here --no-open --port 8775 | tee out.txt
           grep -q "Upgraded: Meetings" out.txt
           python -X utf8 -I tools/e2e.py --port 8775 --expect-version 9.9.9
@@ -126,7 +126,7 @@ jobs:
         run: |
           $next = Join-Path $env:RUNNER_TEMP 'next-app'
           Copy-Item -Recurse -Path . -Destination $next
-          Set-Content -Path (Join-Path $next 'VERSION') -Value '9.9.9'
+          Set-Content -Path (Join-Path $next 'meetings\VERSION') -Value '9.9.9'
           $out = & (Join-Path $next 'install.ps1') *>&1 | Out-String
           $out
           if ($out -notmatch 'Upgraded: Meetings') { throw 'the upgrade was not reported' }
@@ -148,7 +148,7 @@ jobs:
           MEETING_NOTES_DIR: ${{ runner.temp }}/meetings-notes
         shell: bash
         run: |
-          sh "$MEETINGS_HOME/app/uninstall.sh" < /dev/null
+          sh "$MEETINGS_HOME/app/meetings/system/uninstall.sh" < /dev/null
           test -d "$MEETINGS_HOME/app" && test -d "$MEETING_NOTES_DIR/Inbox" && echo "kept everything"
       - name: Uninstall without a terminal keeps everything (Windows)
         if: runner.os == 'Windows'
@@ -158,7 +158,7 @@ jobs:
           MEETING_NOTES_DIR: ${{ runner.temp }}\meetings-notes
           MEETINGS_KEEP_ALL: "1"
         run: |
-          & "$env:MEETINGS_HOME\app\uninstall.ps1"
+          & "$env:MEETINGS_HOME\app\meetings\system\uninstall.ps1"
           if (-not (Test-Path "$env:MEETING_NOTES_DIR\Inbox")) { throw "notes folder was removed" }
           if (-not (Test-Path "$env:MEETINGS_HOME\app")) { throw "app folder was removed" }
           "kept everything"

@@ -3,12 +3,12 @@
 the backup folder (MEETINGS_BACKUP_DIR, config "backup_dir", iCloud Drive on a Mac that has it, else "Meetings Backups"
 next to the notes folder). Point it at a synced folder (Dropbox, OneDrive, Google Drive) to keep copies off this computer.
 
-Usage: backup.py --now            back up now (skipped when nothing changed since the last backup)
-       backup.py --force          back up even if nothing changed
-       backup.py --list           list backups
-       backup.py --verify FILE    check a backup against its manifest
-       backup.py --find           backups found on this computer (backups folder, Desktop, Downloads)
-       backup.py --restore FILE   restore MISSING data from a backup (a name, or the full path of any backup file);
+Usage: meetings backup.py --now            back up now (skipped when nothing changed since the last backup)
+       meetings backup.py --force          back up even if nothing changed
+       meetings backup.py --list           list backups
+       meetings backup.py --verify FILE    check a backup against its manifest
+       meetings backup.py --find           backups found on this computer (backups folder, Desktop, Downloads)
+       meetings backup.py --restore FILE   restore MISSING data from a backup (a name, or the full path of any backup file);
                                   never overwrites or deletes anything
 
 A backup is one file: <iCloud Drive or next to the notes folder>/Meetings Backups/meeting-notes-<YYYYmmdd-HHMMSS>.tar.gz containing

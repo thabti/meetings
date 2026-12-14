@@ -1,10 +1,11 @@
 #!/bin/sh
 # Build and deploy the dashboard to Cloud Run, private behind IAP (only ACCESS_EMAIL can open it).
-# Reads ../.env. Safe to re-run: it only creates what is missing and adds a secret version when a value changed.
+# Reads deploy/.env (copy deploy/env.example). Safe to re-run: it only creates what is missing and adds a secret version when a value changed.
 set -eu
-cd "$(dirname "$0")/.."
-[ -f .env ] || { echo "Copy .env.example to .env and fill it in first."; exit 1; }
-set -a; . ./.env; set +a
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$ROOT"
+[ -f deploy/.env ] || { echo "Copy deploy/env.example to deploy/.env and fill it in first."; exit 1; }
+set -a; . deploy/.env; set +a
 P="--project=$GCP_PROJECT"
 SA="meetings-run@$GCP_PROJECT.iam.gserviceaccount.com"
 
@@ -39,7 +40,11 @@ done
 
 echo "== Deploy $SERVICE_NAME ($GCP_REGION)"
 # ^|^ makes | the separator so values may contain commas
-gcloud run deploy "$SERVICE_NAME" --source . --region="$GCP_REGION" $P \
+# the image is built from the committed code, with deploy/Dockerfile at the root of what is uploaded
+STAGE=$(mktemp -d "${TMPDIR:-/tmp}/meetings-deploy.XXXXXX")   # left for the system to clean up
+git archive HEAD | tar -x -C "$STAGE"
+cp deploy/Dockerfile "$STAGE/Dockerfile"; cp deploy/Dockerfile.dockerignore "$STAGE/.dockerignore"
+gcloud run deploy "$SERVICE_NAME" --source "$STAGE" --region="$GCP_REGION" $P \
   --service-account="$SA" --no-allow-unauthenticated --iap \
   --execution-environment=gen2 --max-instances=1 --no-cpu-throttling --memory=1Gi --timeout=3600 \
   --add-volume="name=notes,type=cloud-storage,bucket=$GCS_BUCKET,mount-options=uid=1000;gid=1000" \
@@ -53,4 +58,4 @@ gcloud iap web add-iam-policy-binding --resource-type=cloud-run --service="$SERV
 
 URL=$(gcloud run services describe "$SERVICE_NAME" --region="$GCP_REGION" $P --format='value(status.url)')
 echo "Done: $URL  (sign in as $ACCESS_EMAIL)"
-echo "Push your notes with: cloudrun/sync.sh"
+echo "Push your notes with: deploy/cloudrun/sync.sh"

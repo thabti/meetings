@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Import Google Meet "Notes by Gemini" docs from Google Drive into <notes folder>/Inbox.
 
-Usage: gemini_sync.py [--days 14] [--limit 40] [--doc <drive doc id>]   (--doc: just that doc, now)
+Usage: meetings google_meet.py [--days 14] [--limit 40] [--doc <drive doc id>]   (--doc: just that doc, now)
 - Read-only Drive access through Claude (search_files, read_file_content).
 - Skips docs already imported (anarlog_id gemini-<docid>), so re-running is cheap.
 - Never overwrites: each note is created with O_EXCL.

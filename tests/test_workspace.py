@@ -13,7 +13,7 @@ sys.path.insert(0, HERE)
 
 from meetings.ai import enrich  # noqa: E402
 from meetings.google import gather  # noqa: E402
-from meetings.sources import gemini_sync  # noqa: E402
+from meetings.sources import google_meet  # noqa: E402
 from meetings.sources import transcripts  # noqa: E402
 from meetings.google import gws_mcp  # noqa: E402
 from meetings.google import mail_view  # noqa: E402
@@ -150,7 +150,7 @@ class RouteTests(unittest.TestCase):
         cfg = json.loads(workspace.mcp_config(["gmail_get_thread"]))
         args = cfg["mcpServers"]["gws"]["args"]
         self.assertEqual(args[:3], ["-X", "utf8", "-I"])
-        self.assertTrue(args[3].endswith("run.py") and args[4] == "gws_mcp.py")
+        self.assertTrue(args[3].endswith("meetings") and args[4] == "gws_mcp.py")
         self.assertEqual(args[-2:], ["--allow", "gmail_get_thread"])
 
 
@@ -264,7 +264,7 @@ class DirectFetchTests(unittest.TestCase):
                             {"id": "x", "title": "pdf", "mimeType": "application/pdf"}], "nextPageToken": "t"},
                  {"files": [{"id": "d3", "title": "C", "mimeType": "application/vnd.google-apps.document"}]}]
         with mock.patch.object(workspace, "direct", side_effect=pages) as d:
-            out = gemini_sync.list_docs_gws(__import__("datetime").date(2026, 12, 1))
+            out = google_meet.list_docs_gws(__import__("datetime").date(2026, 12, 1))
         self.assertEqual([x["id"] for x in out], ["d1", "d2", "d3"])
         self.assertEqual(out[1]["url"], "https://docs.google.com/document/d/d2")
         self.assertIn("modifiedTime > '2026-12-01T00:00:00'", d.call_args_list[0].args[2]["query"])
@@ -272,7 +272,7 @@ class DirectFetchTests(unittest.TestCase):
 
     def test_gemini_list_unavailable(self):
         with mock.patch.object(workspace, "direct", return_value=None):
-            self.assertIsNone(gemini_sync.list_docs_gws(__import__("datetime").date(2026, 12, 1)))
+            self.assertIsNone(google_meet.list_docs_gws(__import__("datetime").date(2026, 12, 1)))
 
     def test_doc_text_direct_no_ai(self):
         with mock.patch.object(workspace, "direct", return_value={"fileContent": "# Notes"}), \

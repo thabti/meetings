@@ -2,7 +2,7 @@
 """Find the open work items that need management attention: decisions and dependencies (Home: Decision inbox,
 Dependencies, People, Daily Brief, the Prep tab).
 
-Usage: decisions.py [--force]
+Usage: meetings decisions.py [--force]
 One llm.py call (Gemini -> Codex -> Claude) over text already on disk: recent meeting summaries, decisions and open
 actions, prep briefs of upcoming meetings, project reviews, the weekly summary and the email asks found by enrich.py.
 It returns

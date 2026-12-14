@@ -6,7 +6,7 @@
 Text-only AI work through llm.py (Gemini -> Codex -> Claude; a provider at its usage limit is skipped).
 Nothing is deleted or overwritten: every result is a new file; your ticks, owners and pins stay as they are.
 
-Usage: refresh_actions.py [--days 14]
+Usage: meetings refresh_actions.py [--days 14]
 """
 import datetime as dt
 import os

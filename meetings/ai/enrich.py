@@ -2,8 +2,8 @@
 """Find Gmail threads related to a meeting (read-only) and save what they add as a NEW json file in
 <notes folder>/Digests/email/. The dashboard shows the newest file per meeting.
 
-Usage: enrich.py --missing        # meetings from the last 3 days without email context
-       enrich.py <meeting_id> [--force]
+Usage: meetings enrich.py --missing        # meetings from the last 3 days without email context
+       meetings enrich.py <meeting_id> [--force]
 Claude may only use two read-only Gmail tools: search_threads and get_thread.
 """
 import datetime as dt

@@ -4,7 +4,7 @@ related email/Drive titles and your annotations.
 
 SQLite FTS5 in memory (stdlib only, nothing written to disk). The index is rebuilt when the dashboard's
 data version changes. Swap the internals of `query()` for a vector store later without touching callers.
-Usage: search.py "vendor contract" [--meeting ID] [--limit 10]
+Usage: meetings search.py "vendor contract" [--meeting ID] [--limit 10]
 """
 import glob
 import html

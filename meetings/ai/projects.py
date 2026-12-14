@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Group meetings into projects and classify each project (category, stage, status) with AI.
 
-Usage: projects.py [--force]
+Usage: meetings projects.py [--force]
 Uses llm.py (Gemini -> Codex -> Claude) on text already on disk: meeting summaries, action items and the
 email/Drive context found by enrich.py. Saves a NEW file in Digests/projects/; the dashboard shows the newest.
 Skips the AI call when nothing changed since the last run.

@@ -192,13 +192,9 @@ def notify(message, title="Meetings"):
     message, title = str(message)[:240], str(title)[:80]
     try:
         if paths.PLATFORM == "mac":
-            script = os.path.join(paths.HERE, "notify.sh")
-            if os.access(script, os.X_OK):
-                subprocess.run([script, message, title], capture_output=True, timeout=15)
-            else:
-                esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')  # noqa: E731
-                subprocess.run(["osascript", "-e", f'display notification "{esc(message)}" with title "{esc(title)}"'],
-                               capture_output=True, timeout=15)
+            esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')  # noqa: E731
+            subprocess.run(["osascript", "-e", f'display notification "{esc(message)}" with title "{esc(title)}"'],
+                           capture_output=True, timeout=15)
         elif WINDOWS:
             ps = ("Add-Type -AssemblyName System.Windows.Forms;$n=New-Object System.Windows.Forms.NotifyIcon;"
                   "$n.Icon=[System.Drawing.SystemIcons]::Information;$n.Visible=$true;"

@@ -2,8 +2,8 @@
 """Demo data: a fictional company's last two weeks of meetings, so a new user sees a full dashboard with no
 accounts connected. No AI, no network.
 
-Usage: demo.py load      write the demo notes and their pre-computed summaries (only what is missing)
-       demo.py status    is the demo data there? is it hidden?
+Usage: meetings demo.py load      write the demo notes and their pre-computed summaries (only what is missing)
+       meetings demo.py status    is the demo data there? is it hidden?
 
 Everything is made up: the company "Northwind Labs", its people and projects. Dates are relative to today, so the
 demo always looks current; the content is otherwise fixed.

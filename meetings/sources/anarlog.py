@@ -411,7 +411,7 @@ def maybe_gemini():
         f.write(json.dumps({"ts": now.isoformat(timespec="seconds"), "events": [e["id"] for e in due],
                             "titles": [e["title"] for e in due], "sweep": sweep}, ensure_ascii=False) + "\n")
     log = open(paths.log("meeting-digest.log"), "a")
-    subprocess.Popen([*scripts.cmd("gemini_sync.py"), "--days", "1"],
+    subprocess.Popen([*scripts.cmd("google_meet.py"), "--days", "1"],
                      stdout=log, stderr=log, start_new_session=True)
     print(f"gemini check started for: {', '.join(e['title'] for e in due)}" if due else "gemini check started: ad-hoc meetings sweep")
 

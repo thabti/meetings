@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="brand/icon-1024.png" width="96" alt="Meetings logo">
+<img src="meetings/ui/brand/icon-1024.png" width="96" alt="Meetings logo">
 
 # Meetings
 
@@ -201,8 +201,9 @@ Make a fresh backup of your notes first? [Y/n]
 - `meetings uninstall --keep-all` only stops the service; `--dry-run` shows what would happen.
 
 If the `meetings` command is gone, run the uninstaller directly:
-`sh ~/Library/Application\ Support/Meetings/app/uninstall.sh` (macOS), `sh ~/.local/share/meetings/app/uninstall.sh`
-(Linux) or `& "$env:LOCALAPPDATA\Meetings\app\uninstall.ps1"` (Windows PowerShell).
+`sh ~/Library/Application\ Support/Meetings/app/meetings/system/uninstall.sh` (macOS),
+`sh ~/.local/share/meetings/app/meetings/system/uninstall.sh` (Linux) or
+`& "$env:LOCALAPPDATA\Meetings\app\meetings\system\uninstall.ps1"` (Windows PowerShell).
 
 Also remove the desktop app if you installed it (in its window: **⋮ → Uninstall Meetings**), and, if you added it to
 Claude Code, `claude mcp remove meetings`. uv and its Python stay installed for other tools; `uv python uninstall 3.12`

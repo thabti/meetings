@@ -4870,15 +4870,15 @@ async function mcpCheck() {
 }
 const MCPCLIENTS = [
   ['claude', 'Claude Code', c => `# Already set up on this Mac (the "meetings" entry relays to the endpoint). To use the endpoint directly instead:\nclaude mcp add --transport http --scope user meetings ${c.url}\n\n# or the stdio relay (works even when the dashboard is stopped):\nclaude mcp add --scope user meetings -- ${c.python} -I "${c.script}"`],
-  ['desktop', 'Claude Desktop', c => `// ~/Library/Application Support/Claude/claude_desktop_config.json  (then restart Claude Desktop)\n${JSON.stringify({mcpServers: {meetings: {command: c.python, args: ['-I', c.script]}}}, null, 2)}`],
+  ['desktop', 'Claude Desktop', c => `// ~/Library/Application Support/Claude/claude_desktop_config.json  (then restart Claude Desktop)\n${JSON.stringify({mcpServers: {meetings: {command: c.python, args: ['-X', 'utf8', '-I', c.script, 'mcp_server.py']}}}, null, 2)}`],
   ['cursor', 'Cursor', c => `// ~/.cursor/mcp.json\n${JSON.stringify({mcpServers: {meetings: {url: c.url}}}, null, 2)}`],
   ['vscode', 'VS Code', c => `// .vscode/mcp.json (or "MCP: Add Server…" → HTTP)\n${JSON.stringify({servers: {meetings: {type: 'http', url: c.url}}}, null, 2)}`],
-  ['codex', 'Codex CLI', c => `# ~/.codex/config.toml\n[mcp_servers.meetings]\ncommand = "${c.python}"\nargs = ["-I", "${c.script}"]`],
+  ['codex', 'Codex CLI', c => `# ~/.codex/config.toml\n[mcp_servers.meetings]\ncommand = "${c.python}"\nargs = ["-X", "utf8", "-I", "${c.script}", "mcp_server.py"]`],
   ['gemini', 'Gemini CLI', c => `// ~/.gemini/settings.json\n${JSON.stringify({mcpServers: {meetings: {httpUrl: c.url}}}, null, 2)}`],
   ['curl', 'Test (curl)', c => `curl -s -X POST ${c.url} \\\n  -H 'Content-Type: application/json' \\\n  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"health","arguments":{}}}'`],
 ];
 function mcpSection(row) {
-  const c = {url: D.mcp?.url || `${location.protocol}//meeting.localhost:${location.port || 80}/mcp`, script: D.mcp?.script || 'mcp_server.py', python: D.mcp?.python || 'python3'};
+  const c = {url: D.mcp?.url || `${location.protocol}//meeting.localhost:${location.port || 80}/mcp`, script: D.mcp?.script || 'meetings', python: D.mcp?.python || 'python3'};
   if (!MCPST) setTimeout(mcpCheck, 0);
   const st = MCPST?.checking || !MCPST ? '<span class="muted">Checking…</span>'
     : MCPST.ok ? `<span style="color:var(--green)">✓ Running</span> <span class="muted">· ${MCPST.tools.length} tools · ${MCPST.resources} resources · ${MCPST.prompts.length} prompts</span>`

@@ -14,7 +14,7 @@
 #
 # What it does: gets uv and a private Python 3.12 through it; puts the app into <app folder>\versions\<ref>-<time>
 # and points <app folder>\app at it (a junction; older versions stay); creates the notes folders; registers the
-# background jobs for your user in Task Scheduler (service.py, no admin rights); adds the `meetings` command
+# background jobs for your user in Task Scheduler (meetings/system/service.py, no admin rights); adds the `meetings` command
 # (<app folder>\bin\meetings.cmd, put on your user PATH); waits for the dashboard and opens its setup page.
 
 function Install-Meetings {
@@ -39,8 +39,9 @@ function Install-Meetings {
     if ($Dry) { Info 'dry run: nothing is changed' }
     $OldApp = Join-Path $AppHome 'app'
     $OldVer = $null
-    if (Test-Path (Join-Path $OldApp 'server.py')) {
-        $OldVer = if (Test-Path (Join-Path $OldApp 'VERSION')) { (Get-Content (Join-Path $OldApp 'VERSION') -TotalCount 1).Trim() } else { 'an earlier version' }
+    if ((Test-Path (Join-Path $OldApp 'meetings\__main__.py')) -or (Test-Path (Join-Path $OldApp 'server.py'))) {
+        $OldVerFile = @((Join-Path $OldApp 'meetings\VERSION'), (Join-Path $OldApp 'VERSION')) | Where-Object { Test-Path $_ } | Select-Object -First 1
+        $OldVer = if ($OldVerFile) { (Get-Content $OldVerFile -TotalCount 1).Trim() } else { 'an earlier version' }
         Write-Host "  Meetings $OldVer is installed here: this run upgrades it." -ForegroundColor Cyan
         Info "Your notes, settings and backups are kept; the current version stays in $AppHome\versions."
     } elseif (Test-Path (Join-Path $AppHome 'config.json')) {
@@ -93,7 +94,7 @@ function Install-Meetings {
     $Src = $null
     if ($FromHere) {
         $Src = $PSScriptRoot
-        if (-not $Src -or -not (Test-Path (Join-Path $Src 'server.py'))) {
+        if (-not $Src -or -not (Test-Path (Join-Path $Src 'meetings\__main__.py'))) {
             throw 'MEETINGS_FROM_HERE: run this script as a file from the checkout (powershell -File .\install.ps1)'
         }
         $Name = "local-$Stamp"; $Origin = "local:$Src"
@@ -131,14 +132,15 @@ function Install-Meetings {
         }
     }
     if (-not $Dry) {
-        if (-not (Test-Path (Join-Path $VDir 'service.py'))) { throw "$VDir does not look like Meetings (no service.py)" }
+        if (-not (Test-Path (Join-Path $VDir 'meetings\__main__.py'))) { throw "$VDir does not look like Meetings (no meetings package)" }
         $SourceFile = Join-Path $VDir '.install-source'
         if (-not (Test-Path $SourceFile)) {
             [IO.File]::WriteAllLines($SourceFile, [string[]]@("source=$Origin", "repo=$Repo", "ref=$Ref", "installed=$Stamp"))
         }
     }
 
-    $NewVer = if (Test-Path (Join-Path $VDir 'VERSION')) { (Get-Content (Join-Path $VDir 'VERSION') -TotalCount 1).Trim() } else { '?' }
+    $NewVerFile = @((Join-Path $VDir 'meetings\VERSION'), (Join-Path $VDir 'VERSION')) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $NewVer = if ($NewVerFile) { (Get-Content $NewVerFile -TotalCount 1).Trim() } else { '?' }
     $Down = $false
     if ($OldVer) {
         if ($OldVer -eq $NewVer) { Info "reinstalling $NewVer (same version)" } else { Info "upgrading $OldVer -> $NewVer" }
@@ -159,9 +161,10 @@ function Install-Meetings {
         if ($Existing) { DryNote "rename the old link $AppLink -> app.old-$Stamp" }
         DryNote "junction $AppLink -> $VDir"
     } else {
-        $OldRun = Join-Path $AppLink 'run.py'; $OldBackup = Join-Path $AppLink 'backup.py'
-        if ($Existing -and ((Test-Path $OldRun) -or (Test-Path $OldBackup))) {   # upgrading: back up first
-            if (Test-Path $OldRun) { & $Py -X utf8 -I $OldRun backup.py --now *> $null }
+        $OldPkg = Join-Path $AppLink 'meetings'; $OldRun = Join-Path $AppLink 'run.py'; $OldBackup = Join-Path $AppLink 'backup.py'
+        if ($Existing -and ((Test-Path (Join-Path $OldPkg '__main__.py')) -or (Test-Path $OldRun) -or (Test-Path $OldBackup))) {   # upgrading: back up first
+            if (Test-Path (Join-Path $OldPkg '__main__.py')) { & $Py -X utf8 -I $OldPkg backup.py --now *> $null }
+            elseif (Test-Path $OldRun) { & $Py -X utf8 -I $OldRun backup.py --now *> $null }
             else { & $Py -X utf8 -I $OldBackup --now *> $null }
             if ($LASTEXITCODE -eq 0) { Info 'backed up your notes before upgrading (Settings > Backup lists it)' }
             else { Info 'note: the backup before upgrading did not work; continuing (upgrades never touch your notes)' }
@@ -197,18 +200,18 @@ function Install-Meetings {
     if ($PortSet) { $SvcArgs += @('--port', "$Port") }
     if ($Dry) {
         if ($Src -and $Py) {
-            & $Py -X utf8 -I (Join-Path $Src 'service.py') @SvcArgs --dry-run --app-dir $AppDir
-        } else { DryNote "$Py -X utf8 -I $AppDir\service.py $($SvcArgs -join ' ')" }
+            & $Py -X utf8 -I (Join-Path $Src 'meetings') service.py @SvcArgs --dry-run --app-dir $AppDir
+        } else { DryNote "$Py -X utf8 -I $AppDir\meetings service.py $($SvcArgs -join ' ')" }
     } else {
-        & $Py -X utf8 -I (Join-Path $AppDir 'service.py') @SvcArgs --app-dir $AppDir
+        & $Py -X utf8 -I (Join-Path $AppDir 'meetings') service.py @SvcArgs --app-dir $AppDir
         if ($LASTEXITCODE -ne 0) { throw 'registering the background jobs failed (see above)' }
     }
-    $InfoSvc = if ($Dry) { if ($Src) { Join-Path $Src 'service.py' } else { $null } } else { Join-Path $AppDir 'service.py' }
+    $InfoSvc = if ($Dry) { if ($Src) { Join-Path $Src 'meetings' } else { $null } } else { Join-Path $AppDir 'meetings' }
     $Notes = ''; $Logs = ''; $NotesN = ''; $Backups = ''; $BackupsN = ''; $SetupDone = $false
     if ($InfoSvc -and $Py) {
         $InfoArgs = @('info', '--app-dir', $AppDir)
         if ($PortSet) { $InfoArgs += @('--port', "$Port") }
-        foreach ($line in (& $Py -X utf8 -I $InfoSvc @InfoArgs)) {
+        foreach ($line in (& $Py -X utf8 -I $InfoSvc service.py @InfoArgs)) {
             if ($line -like 'notes=*') { $Notes = $line.Substring(6) }
             elseif ($line -like 'logs=*') { $Logs = $line.Substring(5) }
             elseif ($line -like 'port=*') { $Port = [int]$line.Substring(5) }
@@ -223,7 +226,8 @@ function Install-Meetings {
     Step "6/8 'meetings' command"
     $Bin = Join-Path $AppHome 'bin'
     $Shim = Join-Path $Bin 'meetings.cmd'
-    if (Test-Path $Shim) { Info "$Shim exists, kept" }
+    $Ours = (Test-Path $Shim) -and ((Get-Content $Shim -Raw) -match 'created by the Meetings installer')
+    if ((Test-Path $Shim) -and -not $Ours) { Info "$Shim exists and is not ours, kept" }
     elseif ($Dry) { DryNote "create $Shim" }
     else {
         New-Item -ItemType Directory -Force -Path $Bin | Out-Null
@@ -231,9 +235,9 @@ function Install-Meetings {
         if ($env:MEETINGS_HOME) { $lines += "if not defined MEETINGS_HOME set `"MEETINGS_HOME=$env:MEETINGS_HOME`"" }
         if ($env:MEETING_NOTES_DIR) { $lines += "if not defined MEETING_NOTES_DIR set `"MEETING_NOTES_DIR=$env:MEETING_NOTES_DIR`"" }
         $lines += 'set /p MEETINGS_PY=<"%~dp0..\python-path.txt"'
-        $lines += '"%MEETINGS_PY%" -X utf8 -I "%~dp0..\app\meetings.py" %*'
-        Set-Content -Path $Shim -Encoding ASCII -Value $lines
-        Info "created $Shim"
+        $lines += '"%MEETINGS_PY%" -X utf8 -I "%~dp0..\app\meetings" %*'
+        Set-Content -Path $Shim -Encoding ASCII -Value $lines   # ours: created now, or updated from an earlier install
+        Info $(if ($Ours) { "updated $Shim" } else { "created $Shim" })
     }
     $UserPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if (-not $UserPath) { $UserPath = '' }
@@ -284,10 +288,10 @@ function Install-Meetings {
     if ($Notes) { Info ("Notes       $Notes" + $(if ($NotesN) { " ($NotesN notes, kept)" } else { '' })) }
     if ($Backups) { Info ("Backups     $Backups" + $(if ($BackupsN) { " ($BackupsN kept)" } else { '' })) }
     if ($Logs) { Info "Logs        $Logs" }
-    Info 'Commands    meetings status | start | stop | open | logs | upgrade | uninstall'
+    Info 'Commands    meetings status | start | stop | open | logs | restore | upgrade | uninstall'
     Info "Upgrade     run this installer again (or: meetings upgrade); older versions stay in $Versions"
     Info 'Uninstall   meetings uninstall (guided: backs up first, keeps everything unless you choose)'
-    Info "Claude Code (optional): claude mcp add --scope user meetings -- `"$Py`" -X utf8 -I `"$AppDir\mcp_server.py`""
+    Info "Claude Code (optional): claude mcp add --scope user meetings -- `"$Py`" -X utf8 -I `"$AppDir\meetings`" mcp_server.py"
 }
 
 Install-Meetings

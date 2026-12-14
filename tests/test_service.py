@@ -23,12 +23,12 @@ DASH, SYNC, PREP = service.JOBS
 
 class CommandTests(unittest.TestCase):
     def test_command_is_python_utf8_isolated_script(self):
-        self.assertEqual(service.command(DASH, PY, APP), [PY, "-X", "utf8", "-I", f"{APP}/run.py", "server.py"])
+        self.assertEqual(service.command(DASH, PY, APP), [PY, "-X", "utf8", "-I", f"{APP}/meetings", "server.py"])
         self.assertEqual(service.command(PREP, PY, APP)[-3:], ["--upcoming", "--hours", "24"])
 
     def test_windows_paths(self):
         cmd = service.command(SYNC, r"C:\py\python.exe", r"C:\Users\u\AppData\Local\Meetings\app", "windows")
-        self.assertEqual(cmd[-2:], [r"C:\Users\u\AppData\Local\Meetings\app\run.py", "export.py"])
+        self.assertEqual(cmd[-2:], [r"C:\Users\u\AppData\Local\Meetings\app\meetings", "anarlog.py"])
 
     def test_labels(self):
         self.assertEqual(service.label(DASH, "mac"), "com.meetings.dashboard")
@@ -52,7 +52,7 @@ class PlistTests(unittest.TestCase):
         d = plistlib.loads(text.encode())
         self.assertEqual(d["Label"], "com.meetings.dashboard")
         self.assertTrue(d["KeepAlive"] and d["RunAtLoad"])
-        self.assertEqual(d["ProgramArguments"], [PY, "-X", "utf8", "-I", f"{APP}/run.py", "server.py"])
+        self.assertEqual(d["ProgramArguments"], [PY, "-X", "utf8", "-I", f"{APP}/meetings", "server.py"])
         self.assertEqual(d["StandardOutPath"], f"{LOGS}/dashboard.log")
         self.assertEqual(service.plist_port(text), 9000)
 
@@ -82,7 +82,7 @@ class SystemdTests(unittest.TestCase):
         self.assertIn(service.OWNED_MARK, text)
         self.assertIn("Restart=always", text)
         self.assertIn("WantedBy=default.target", text)
-        self.assertIn(f'ExecStart="{PY}" "-X" "utf8" "-I" "{APP}/run.py" "server.py"', text)
+        self.assertIn(f'ExecStart="{PY}" "-X" "utf8" "-I" "{APP}/meetings" "server.py"', text)
         self.assertIn(f"StandardOutput=append:{LOGS}/dashboard.log", text)
         self.assertEqual(service.unit_port(text), 9000)
 
@@ -109,7 +109,7 @@ class WindowsTests(unittest.TestCase):
 
     def test_task_command_runs_launcher_hidden(self):
         tr = service.win_tr(SYNC, self.PYW, self.APPW, r"C:\M\service\env.json")
-        self.assertEqual(tr, f'"{self.PYW}" -X utf8 -I "{self.APPW}\\service.py" run sync --env-file "C:\\M\\service\\env.json"')
+        self.assertEqual(tr, f'"{self.PYW}" -X utf8 -I "{self.APPW}\\meetings" service.py run sync --env-file "C:\\M\\service\\env.json"')
 
     def test_schtasks_args(self):
         a = service.schtasks_create(SYNC, self.PYW, self.APPW)

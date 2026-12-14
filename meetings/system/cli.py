@@ -14,7 +14,7 @@
     meetings version           the installed version and where it came from
 
 Installed as ~/.local/bin/meetings (macOS/Linux) or %LOCALAPPDATA%\\Meetings\\bin\\meetings.cmd (Windows), which run
-`<python> -X utf8 -I <APP_HOME>/app/meetings.py`.
+`<python> -X utf8 -I <APP_HOME>/app/meetings` (the package folder; meetings/__main__.py).
 """
 import os
 import shutil
@@ -164,26 +164,47 @@ def restore(argv):
     return 0
 
 
+def latest_installer(repo, ref, windows):
+    """Download the newest installer of the repo (so an upgrade never depends on the installed version's own
+    installer knowing the new layout). A new file in the cache; None when offline."""
+    import time
+    import urllib.request
+    name = "install.ps1" if windows else "install.sh"
+    url = f"https://raw.githubusercontent.com/{repo}/{ref}/{name}"
+    dest = os.path.join(paths.cache("installer"), f"{time.strftime('%Y%m%dT%H%M%S')}-{name}")
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r, open(dest, "xb") as f:
+            f.write(r.read())
+        return dest
+    except OSError as ex:
+        print(f"Couldn't download the latest installer ({ex}); using this version's own.")
+        return None
+
+
 def upgrade(dry=False):
-    """Run the installer of this version again: it fetches the newest code into a new versions/ folder, switches the
+    """Run the newest installer: it fetches the newest code into a new versions/ folder, backs up first, switches the
     app pointer and restarts the jobs. Nothing is deleted."""
     src = source_info()
     env = {**os.environ}
     for k in ("repo", "ref"):
         if src.get(k):
             env.setdefault(f"MEETINGS_{k.upper()}", src[k])
-    if paths.PLATFORM == "windows":
+    repo, ref = env.get("MEETINGS_REPO") or "thabti/meetings", env.get("MEETINGS_REF") or "main"
+    windows = paths.PLATFORM == "windows"
+    local = src.get("source", "")[len("local:"):] if src.get("source", "").startswith("local:") else ""
+    if local and os.path.exists(os.path.join(local, "install.ps1" if windows else "install.sh")):
+        script, extra = os.path.join(local, "install.ps1" if windows else "install.sh"), ["--from-here"]
+        if windows:
+            env["MEETINGS_FROM_HERE"] = "1"
+    else:
+        script = latest_installer(repo, ref, windows) or os.path.join(HERE, "install.ps1" if windows else "install.sh")
+        extra = []
+    if windows:
         if dry:
             env["MEETINGS_DRY_RUN"] = "1"
-        cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(HERE, "install.ps1")]
+        cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script]
     else:
-        cmd = ["sh", os.path.join(HERE, "install.sh"), "--no-open"]
-        if src.get("source", "").startswith("local:"):  # installed from a checkout: upgrade from that checkout
-            local = src["source"][len("local:"):]
-            if os.path.exists(os.path.join(local, "install.sh")):
-                cmd = ["sh", os.path.join(local, "install.sh"), "--from-here", "--no-open"]
-        if dry:
-            cmd.append("--dry-run")
+        cmd = ["sh", script, *extra, "--no-open", *(["--dry-run"] if dry else [])]
     print("Running: " + " ".join(cmd))
     return subprocess.call(cmd, env=env)
 

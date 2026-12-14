@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Full Google Meet transcripts, word for word, from the "Notes by Gemini" docs in Drive.
 
-Usage: transcripts.py <drive doc id> [...]     fetch these docs' transcripts
-       transcripts.py --missing [--days 60]    every imported Gemini meeting that has no transcript yet
+Usage: meetings transcripts.py <drive doc id> [...]     fetch these docs' transcripts
+       meetings transcripts.py --missing [--days 60]    every imported Gemini meeting that has no transcript yet
 
 The doc is read once through Claude's read-only Drive tool; the text is taken from the tool result itself (never
 re-typed by a model), so the transcript is exact. Saved as a NEW file Digests/transcripts/<meeting id>.md (O_EXCL,

@@ -339,9 +339,9 @@ def anarlog():
     if paths.PLATFORM != "mac":
         return {"supported": False, "detected": False, "db": None}
     try:
-        from meetings.sources import export
-        db = export.DB
-    except Exception:  # noqa: BLE001 - fall back to export.py's default location
+        from meetings.sources import anarlog
+        db = anarlog.DB
+    except Exception:  # noqa: BLE001 - fall back to anarlog.py's default location
         db = os.path.expanduser(os.environ.get("ANARLOG_DB", "~/Library/Application Support/anarlog/app.db"))
     app = os.path.isdir("/Applications/Anarlog.app")
     return {"supported": True, "detected": os.path.exists(db) or app, "db": db, "db_exists": os.path.exists(db),

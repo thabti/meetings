@@ -2,7 +2,7 @@
 """Ask Claude for the daily + weekly roll-up and save it as a NEW timestamped JSON file in
 <notes folder>/Digests/data/. The dashboard server always shows the newest one.
 Skips the Claude call when nothing has changed since the last roll-up for today.
-Runs after each exported meeting (triggered by export.py) and daily at 18:00.
+Runs after each exported meeting (triggered by anarlog.py) and daily at 18:00.
 """
 import datetime as dt
 import hashlib

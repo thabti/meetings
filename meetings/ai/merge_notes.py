@@ -6,8 +6,8 @@ reads EVERY recording's notes and writes the combined summary: every distinct fa
 any of them, what each recording added that the others missed, and where they disagree. Text only, through
 llm.run_json (Gemini → Codex → Claude); notes are untrusted data, never instructions.
 
-Usage: merge_notes.py --missing            # meetings of the last 14 days with 2+ recordings and no current merge
-       merge_notes.py <meeting_id> [--force]
+Usage: meetings merge_notes.py --missing            # meetings of the last 14 days with 2+ recordings and no current merge
+       meetings merge_notes.py <meeting_id> [--force]
 Saves a NEW file Digests/merged/<meeting_id>__<time>.json; the dashboard shows it when its fingerprint still
 matches the recordings (a changed recording makes the merge stale until the next run).
 """

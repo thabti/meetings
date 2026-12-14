@@ -31,4 +31,4 @@ ENV PYTHONUNBUFFERED=1 \
 USER app
 EXPOSE 8080
 # Cloud Run sets $PORT (8080 by default)
-CMD ["sh", "-c", "MEETING_DASH_PORT=${PORT:-8080} exec python3 -X utf8 -I server.py"]
+CMD ["sh", "-c", "MEETING_DASH_PORT=${PORT:-8080} exec python3 -X utf8 -I meetings server.py"]

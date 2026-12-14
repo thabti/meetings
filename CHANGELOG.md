@@ -2,15 +2,22 @@
 
 ## 1.1.0 (2026-12-14)
 
-- The Python code is now one package, `meetings/`, grouped by what it does: `core` (paths, settings, AI calls, the
-  work queue), `store` (backups and the append-only stores), `sources` (Anarlog, Google Meet notes, the drop folder,
-  demo), `google`, `ai` (the AI jobs), `ask` (search, chat), `web` (dashboard, setup page, MCP) and `system` (service,
-  `meetings` command, uninstaller). The top folder keeps only the entry points: `server.py`, `service.py`,
-  `meetings.py`, `mcp_server.py` and `run.py`.
-- Every job runs as `run.py <name>` (e.g. `run.py enrich.py --missing`), by the same names as before, so work waiting
-  in the queue, background services of earlier versions and AI-app (MCP) settings keep working after an upgrade.
-- Upgrading from 1.0.x backs up with the installed version first, then switches; tested from 1.0.7.
-- New: docs/ARCHITECTURE.md; CLAUDE.md, the guide and the README updated for the new layout.
+A cleaner project: the code is one package, the top folder has only the installers and the docs.
+
+- **One package, by layer:** `meetings/` holds `core` (paths, settings, AI calls, the work queue), `store` (backups
+  and the append-only stores), `sources`, `google`, `ai` (the AI jobs), `ask` (search, chat), `web` (dashboard,
+  setup page, MCP), `system` (service, `meetings` command, uninstaller) and `ui` (the pages, fonts, logos, icons).
+- **One entry point:** `python meetings <command | job.py>` (`meetings/__main__.py`) replaces the five scripts at the
+  top. The `meetings` command, the background service, the queue and the installers all use it.
+- **Clearer names:** the note sources are `anarlog`, `google_meet` and `drop_folder` (were `export`, `gemini_sync`
+  and `watch_folder`). Old job names still work, so queued work and older services keep running.
+- **Tidier repository:** Docker and Cloud Run files are in `deploy/`; `config.example.json` and the Claude Code skill
+  (updated to the current MCP tools) are in `docs/`. The unused macOS notifier app, the port-80 relay and old
+  helper scripts are removed; notifications use the system directly.
+- **Upgrades:** `meetings upgrade` now downloads the newest installer, so a change of layout never blocks an upgrade.
+  From 1.0.x, upgrade once with the install command from the README (1.0.x's own installer expects the old layout).
+- **Docs:** new docs/ARCHITECTURE.md; CLAUDE.md, the README and the guide updated throughout.
+
 ## 1.0.8 (2026-12-14)
 
 - Changing a meeting's projects: a pencil after the project chips (instead of "Projects ▾"), and a dashed

@@ -1,6 +1,6 @@
 # Meetings uninstaller for Windows: stops the background jobs (Task Scheduler), offers a fresh backup, then asks what to
 # remove (the app, logs, the command and its PATH entry, your notes, your backups). Everything is kept unless you say so.
-#   powershell -ExecutionPolicy Bypass -File .\uninstall.ps1        (MEETINGS_DRY_RUN=1: only show what would happen)
+#   powershell -ExecutionPolicy Bypass -File <app>\meetings\system\uninstall.ps1   (or: meetings uninstall; MEETINGS_DRY_RUN=1 to preview)
 function Uninstall-Meetings {
     $ErrorActionPreference = 'Stop'
     $AppHome = if ($env:MEETINGS_HOME) { $env:MEETINGS_HOME } else { Join-Path $env:LOCALAPPDATA 'Meetings' }
@@ -8,14 +8,14 @@ function Uninstall-Meetings {
     $PyFile = Join-Path $AppHome 'python-path.txt'
     if (Test-Path $PyFile) { $Py = (Get-Content -Path $PyFile -TotalCount 1).Trim() }
     if (-not $Py -or -not (Test-Path $Py)) { $c = Get-Command python -ErrorAction SilentlyContinue; if ($c) { $Py = $c.Source } }
-    if (-not $Py) { throw 'no Python found to run meetings.py' }
+    if (-not $Py) { throw 'no Python found to run Meetings' }
     $AppDir = Join-Path $AppHome 'app'
     $AppPath = Join-Path $AppHome 'app-path.txt'
-    if (-not (Test-Path (Join-Path $AppDir 'meetings.py')) -and (Test-Path $AppPath)) { $AppDir = (Get-Content -Path $AppPath -TotalCount 1).Trim() }
+    if (-not (Test-Path (Join-Path $AppDir 'meetings\__main__.py')) -and (Test-Path $AppPath)) { $AppDir = (Get-Content -Path $AppPath -TotalCount 1).Trim() }
     $CliArgs = @('uninstall')
     if ($env:MEETINGS_DRY_RUN -eq '1' -or $env:MEETINGS_DRY_RUN -eq 'true') { $CliArgs += '--dry-run' }
     if ($env:MEETINGS_KEEP_ALL -eq '1') { $CliArgs += '--keep-all' }
     Set-Location $env:USERPROFILE   # not inside the app folder, so it can be removed
-    & $Py -X utf8 -I (Join-Path $AppDir 'meetings.py') @CliArgs
+    & $Py -X utf8 -I (Join-Path $AppDir 'meetings') @CliArgs
 }
 Uninstall-Meetings

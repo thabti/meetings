@@ -65,10 +65,10 @@ if __name__ == "__main__":
 
 class GeminiNoNotesTests(unittest.TestCase):
     def test_no_summary_without_transcript_is_skipped_not_failed(self):
-        from meetings.sources import gemini_sync
+        from meetings.sources import google_meet
         doc = {"id": "abc", "title": "UX - Catch-up - 2026/12/09 15:00 GMT+03:00 - Notes by Gemini"}
         x = {"headline": "", "topics": [], "next_steps": [], "details": [], "attendees": [], "title": "UX"}
-        with self.assertRaises(gemini_sync.NoNotes):
-            gemini_sync.write_note(doc, dict(x), transcript="", no_summary=True)
+        with self.assertRaises(google_meet.NoNotes):
+            google_meet.write_note(doc, dict(x), transcript="", no_summary=True)
         with self.assertRaises(ValueError):     # an ordinary empty extraction is still a (retried) failure
-            gemini_sync.write_note(doc, dict(x), transcript="")
+            google_meet.write_note(doc, dict(x), transcript="")

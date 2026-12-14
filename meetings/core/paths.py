@@ -62,9 +62,9 @@ NOTES = _env("MEETING_NOTES_DIR") or (os.path.abspath(os.path.expanduser(_config
 
 
 def app_version():
-    """The release this code is (the VERSION file next to it), e.g. "1.0.0"."""
+    """The release this code is (meetings/VERSION), e.g. "1.1.0"."""
     try:
-        with open(os.path.join(HERE, "VERSION"), encoding="utf-8") as f:
+        with open(os.path.join(HERE, "meetings", "VERSION"), encoding="utf-8") as f:
             return f.read().strip()
     except OSError:
         return "dev"

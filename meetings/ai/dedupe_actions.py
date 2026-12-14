@@ -6,9 +6,9 @@ Nothing is deleted: each run saves a NEW file Digests/action_dupes/<meeting>__<t
 ({"groups": [{"keep": key, "dupes": [keys], "why"}], "fingerprint"}); the dashboard hides the duplicates under the
 kept item ("+N merged"), and ticking it ticks them all. A meeting is checked again only when its actions change.
 
-Usage: dedupe_actions.py --missing          # meetings of the last 14 days whose actions changed
-       dedupe_actions.py --days 60          # a longer window
-       dedupe_actions.py <meeting_id> [--force]
+Usage: meetings dedupe_actions.py --missing          # meetings of the last 14 days whose actions changed
+       meetings dedupe_actions.py --days 60          # a longer window
+       meetings dedupe_actions.py <meeting_id> [--force]
 """
 import datetime as dt
 import hashlib

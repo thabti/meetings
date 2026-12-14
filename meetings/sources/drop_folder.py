@@ -2,7 +2,7 @@
 """Import notes and transcripts that any recorder exports (Otter, Fireflies, Zoom, Teams, Granola, plain notes)
 from a "drop" folder into <notes folder>/Inbox. No AI, no network.
 
-Usage: watch_folder.py [--once] [--dry-run] [--folder PATH] [--every SECONDS] [--queue]
+Usage: meetings drop_folder.py [--once] [--dry-run] [--folder PATH] [--every SECONDS] [--queue]
   --once      one pass, then exit (default: keep watching, one pass every --every seconds, default 60)
   --dry-run   print what would be imported; write nothing
   --folder    the drop folder (default: config.json "watch_folder", else <notes folder>/Drop, created if missing)

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Google Chat spaces linked to projects: read the conversation, flag what needs you. No AI, read-only gwscli.
 
-  chat_spaces.py                 sync every linked space
-  chat_spaces.py --project NAME  sync the spaces linked to one project
-  chat_spaces.py --space spaces/AAQA…  sync one space
+  meetings chat_spaces.py                 sync every linked space
+  meetings chat_spaces.py --project NAME  sync the spaces linked to one project
+  meetings chat_spaces.py --space spaces/AAQA…  sync one space
   --summarize   write the AI summary even if nothing is new · --no-ai   read only, no summary
 
 After a read, a space with new messages gets an AI summary (Codex first, then config llm_order; at most MAX_PER_RUN

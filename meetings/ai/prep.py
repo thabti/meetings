@@ -11,8 +11,8 @@ For each upcoming event that has no prep yet:
 Saves a NEW json file per run in <notes folder>/Digests/prep/event_<id>__<time>.json (append-only;
 the dashboard shows the newest per event). Runs every 30 minutes from launchd (com.user.meeting-prep).
 
-Usage: prep.py --upcoming [--hours 24]     # events starting in the next N hours without prep
-       prep.py --event <event_id>          # (re)prepare one event now
+Usage: meetings prep.py --upcoming [--hours 24]     # events starting in the next N hours without prep
+       meetings prep.py --event <event_id>          # (re)prepare one event now
 """
 import datetime as dt
 import os

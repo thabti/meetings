@@ -4,8 +4,8 @@
 #   up:   ~/Documents/Meetings -> gs://$GCS_BUCKET/Meetings   (notes, summaries, your ticks)
 #   down: the cloud's own outputs   -> this Mac   (its AI summaries/actions and its ticks, actions-cloud.jsonl)
 set -eu
-cd "$(dirname "$0")/.."
-set -a; . ./.env; set +a
+cd "$(dirname "$0")/../.."
+set -a; . deploy/.env; set +a
 SRC="${MEETING_NOTES_DIR_LOCAL:-$HOME/Documents/Meetings}"
 DST="gs://$GCS_BUCKET/Meetings"
 P="--project=$GCP_PROJECT"

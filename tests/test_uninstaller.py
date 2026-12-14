@@ -35,7 +35,7 @@ class Sandbox(unittest.TestCase):
         touch(os.path.join(self.cache, "x"))
         touch(os.path.join(self.bk, "meeting-notes-20261201-100000.tar.gz"))
         touch(os.path.join(self.bk, "my-own-file.txt"))
-        touch(os.path.join(self.home, ".local", "bin", "meetings"))
+        touch(os.path.join(self.home, ".local", "bin", "meetings"), f"exec python {self.app}/app/meetings")
         self.p = [mock.patch.multiple(uninstaller.paths, HOME=self.home, APP_HOME=self.app, NOTES=self.notes, LOGS=self.logs,
                                       CACHE=self.cache, PLATFORM="linux"),
                   mock.patch.object(backup, "DEST", self.bk), mock.patch.object(backup, "ROOT", self.notes),
@@ -68,6 +68,12 @@ class SafetyTests(Sandbox):
         os.makedirs(odd)
         self.assertFalse(uninstaller.safe_to_remove("notes", odd)[0])
         self.assertTrue(uninstaller.safe_to_remove("notes", self.notes)[0])
+
+    def test_never_another_installs_command(self):
+        other = os.path.join(self.home, ".local", "bin", "meetings")
+        self.assertTrue(uninstaller.safe_to_remove("command", other)[0])
+        touch(other, "exec python /somewhere/else/app/meetings")
+        self.assertFalse(uninstaller.safe_to_remove("command", other)[0])
 
     def test_only_backup_files_from_the_backup_folder(self):
         inv = uninstaller.inventory()

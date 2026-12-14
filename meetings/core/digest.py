@@ -3,7 +3,7 @@
 Claude CLI and writes a self-contained HTML dashboard to
 <notes folder>/Digests/YYYY-MM-DD.html (never overwrites).
 
-Usage: digest.py [--date YYYY-MM-DD] [--open]
+Usage: meetings digest.py [--date YYYY-MM-DD] [--open]
 """
 import datetime as dt
 import html

@@ -327,9 +327,9 @@ def set_decision(did, status, by="dashboard", **fields):
 import subprocess  # noqa: E402
 import threading  # noqa: E402
 REFRESH = {"running": False, "started": None, "finished": None, "steps": []}
-STEPS = [("Anarlog recordings", ["export.py"]),
-         ("Google Meet notes", ["gemini_sync.py", "--days", "3"]),
-         ("Drop folder", ["watch_folder.py", "--once"]),
+STEPS = [("Anarlog recordings", ["anarlog.py"]),
+         ("Google Meet notes", ["google_meet.py", "--days", "3"]),
+         ("Drop folder", ["drop_folder.py", "--once"]),
          ("Email & Drive context", ["enrich.py", "--missing"]),
          ("Email attachments", ["attachments.py", "--missing"]),
          ("Duplicate actions", ["dedupe_actions.py", "--missing"]),
@@ -351,7 +351,7 @@ if os.environ.get("MEETINGS_REFRESH_STEPS"):
 
 # Refresh: cheap syncs first and soon (P1), AI catch-up after (P2, still at most hourly per roll-up kind), web research
 # and stack links in the background (P3, when you are idle and the budget allows). The steps show as before.
-STEP_PRIORITY = {"export.py": 1, "gemini_sync.py": 1, "watch_folder.py": 1, "enrich.py": 1, "prep.py": 1, "portfolio.py": 1, "chat_spaces.py": 1,
+STEP_PRIORITY = {"anarlog.py": 1, "google_meet.py": 1, "drop_folder.py": 1, "enrich.py": 1, "prep.py": 1, "portfolio.py": 1, "chat_spaces.py": 1,
                  "attachments.py": 2, "dedupe_actions.py": 2, "merge_notes.py": 2, "jira.py": 2, "rollup.py": 2, "projects.py": 2,
                  "decisions.py": 2, "stack_links.py": 3, "research.py": 3}
 
@@ -583,8 +583,8 @@ def start_job(kind, mid, wait=False):
 
 TLDR = {}
 PROJ_REFRESH = {}  # project name -> {"running", "started", "finished", "steps": [{name, state, detail}]}
-PROJ_STEPS = [("Meetings from Anarlog", ["export.py"]),
-              ("Google Meet notes", ["gemini_sync.py", "--days", "7"]),
+PROJ_STEPS = [("Meetings from Anarlog", ["anarlog.py"]),
+              ("Google Meet notes", ["google_meet.py", "--days", "7"]),
               ("Email, calendar & Drive files", ["project_context.py", "{name}"]),
               ("Project summary", ["projects.py"])]
 if os.environ.get("MEETINGS_REFRESH_STEPS"):
@@ -989,8 +989,8 @@ def att_preview(p):
 
 
 def pdf2png():
-    """bin/pdf2png.swift compiled once into the cache (keeps transparency; `qlmanage -t` paints a white page). None if no swiftc."""
-    src = os.path.join(HERE, "bin", "pdf2png.swift")
+    """meetings/web/pdf2png.swift compiled once into the cache (keeps transparency; `qlmanage -t` paints a white page). None if no swiftc."""
+    src = os.path.join(HERE, "meetings", "web", "pdf2png.swift")
     exe = os.path.join(PREV_DIR, f"pdf2png-{os.stat(src).st_mtime_ns:x}")
     if not os.path.isfile(exe):
         os.makedirs(PREV_DIR, exist_ok=True)
@@ -1480,7 +1480,7 @@ def _build_data():
                          "projects": JOBS.get("projects:all", ""), "decisions": JOBS.get("decisions:all", "")},
             "custom_actions": _with_owners(custom_actions()),
             "pins": pin_state(), "max_pins": MAX_PINS, "decision_state": decision_state(), "decisions": decs,
-            "mcp": {"url": f"http://meeting.localhost:{PORT}/mcp", "script": os.path.join(HERE, "mcp_server.py"),
+            "mcp": {"url": f"http://meeting.localhost:{PORT}/mcp", "script": os.path.join(HERE, "meetings"), "args": ["mcp_server.py"],
                     "python": sys.executable, "repo": os.path.realpath(HERE), "app_dir": HERE, "config": paths.CONFIG},
             "net": {"online": NET["online"], "changed": NET["changed"], "catchup": NET["catchup"],
                     "queued": [{"label": q["label"], "what": q["what"], "ts": q["ts"]} for q in QUEUE]},
@@ -1762,22 +1762,22 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 return
             if path == "/":
-                p = os.path.join(HERE, "ui", "app.html")
+                p = os.path.join(HERE, "meetings", "ui", "app.html")
                 st = os.stat(p)
                 with open(p, "rb") as f:
                     self.send(200, f.read(), "text/html; charset=utf-8", etag=f'"{st.st_mtime_ns:x}-{st.st_size:x}"')
             elif path in ("/setup", "/setup/"):  # first-run setup, and later a settings wizard
-                with open(os.path.join(HERE, "ui", "setup.html"), encoding="utf-8") as f:
+                with open(os.path.join(HERE, "meetings", "ui", "setup.html"), encoding="utf-8") as f:
                     self.send(200, f.read(), "text/html; charset=utf-8")
             elif path.startswith("/api/setup/"):
                 from meetings.web import setup_api
                 code, obj = setup_api.get(path, parse_qs(urlparse(self.path).query))
                 self.send(code, json.dumps(obj, ensure_ascii=False), "application/json")
             elif path in ("/favicon.svg", "/favicon.ico", "/logo.svg"):
-                with open(os.path.join(HERE, "brand", "logo.svg"), encoding="utf-8") as f:
+                with open(os.path.join(HERE, "meetings", "ui", "brand", "logo.svg"), encoding="utf-8") as f:
                     self.send(200, f.read(), "image/svg+xml")
             elif path in ("/install", "/install/"):  # install the dashboard as a desktop app
-                with open(os.path.join(HERE, "ui", "install.html"), encoding="utf-8") as f:
+                with open(os.path.join(HERE, "meetings", "ui", "install.html"), encoding="utf-8") as f:
                     self.send(200, f.read(), "text/html; charset=utf-8")
             elif path == "/manifest.webmanifest":  # installable as a desktop app (Chrome: Install; Safari: Add to Dock)
                 self.send(200, json.dumps({
@@ -1791,7 +1791,7 @@ class H(BaseHTTPRequestHandler):
             elif re.fullmatch(r"/icons/(128|192|256|512|1024)\.png", path):
                 # brand/icons/*.png are tracked in git (Chrome needs 192 and 512 to offer Install); 1024 is the master
                 s = int(path.split("/")[-1][:-4])
-                f = os.path.join(HERE, "brand", "icon-1024.png" if s == 1024 else f"icons/{s}.png")
+                f = os.path.join(HERE, "meetings", "ui", "brand", "icon-1024.png" if s == 1024 else f"icons/{s}.png")
                 with open(f, "rb") as fh:
                     self.send(200, fh.read(), "image/png")
             elif path == "/api/data":
@@ -1817,7 +1817,7 @@ class H(BaseHTTPRequestHandler):
                 self.send(200, json.dumps({"version": data_key(), "app": paths.app_version(), "refresh": REFRESH,
                                            "online": NET["online"], "queued": len(QUEUE)}), "application/json")
             elif path == "/sw.js":  # service worker: offline page shell + cached meeting details
-                p = os.path.join(HERE, "ui", "sw.js")
+                p = os.path.join(HERE, "meetings", "ui", "sw.js")
                 st = os.stat(p)
                 with open(p, "rb") as f:
                     self.send(200, f.read(), "text/javascript; charset=utf-8", etag=f'"{st.st_mtime_ns:x}"')
@@ -1874,7 +1874,7 @@ class H(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(b)
             elif re.fullmatch(r"/fonts/[a-z0-9-]+\.(woff2|css)", path):
-                p = os.path.join(HERE, "ui", "fonts", path.rsplit("/", 1)[1])
+                p = os.path.join(HERE, "meetings", "ui", "fonts", path.rsplit("/", 1)[1])
                 st = os.stat(p)
                 with open(p, "rb") as f:
                     self.send(200, f.read(), "font/woff2" if path.endswith(".woff2") else "text/css; charset=utf-8",
@@ -2311,7 +2311,7 @@ class Server6(ThreadingHTTPServer):
 
 if __name__ == "__main__":
     import threading
-    # run as a script (server.py / run.py): register this module under its package name too, so chat, search and
+    # run as a script (python meetings server.py): register this module under its package name too, so chat, search and
     # the MCP server share this process's state instead of importing a second copy
     sys.modules["meetings.web.server"] = sys.modules["__main__"]
     import meetings.web as _web

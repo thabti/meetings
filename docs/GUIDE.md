@@ -2,18 +2,18 @@
 
 A local, private meeting-notes system for macOS, Linux and Windows. Notes from **Anarlog** (local, bot-free recording) and
 **Google Meet "Notes by Gemini"** land as Markdown in your notes folder (default `~/Documents/Meetings`). A live dashboard at
-`http://meeting.local:8765` shows a calendar, meeting summaries, action items grouped by workstream,
+`http://localhost:8765` shows a calendar, meeting summaries, action items grouped by workstream,
 related emails/Drive docs, and daily/weekly briefs. An MCP server lets Claude Code (or Antigravity) query it all.
 
-![logo](../brand/icon-1024.png)
+![logo](../meetings/ui/brand/icon-1024.png)
 
 ## What it does
 
 | Piece | File | Runs |
 |---|---|---|
 | Settings → Usage tracks AI attempts, reported costs, Google Workspace CLI calls and MCP tools locally | `meetings/core/usage.py` | per call, hourly roll-up |
-| Export Anarlog meetings → Markdown | `meetings/sources/export.py` | every 10 min (background job, macOS) |
-| Import Google Meet "Notes by Gemini" docs from Drive | `meetings/sources/gemini_sync.py` | Refresh button / on demand |
+| Export Anarlog meetings → Markdown | `meetings/sources/anarlog.py` | every 10 min (background job, macOS) |
+| Import Google Meet "Notes by Gemini" docs from Drive | `meetings/sources/google_meet.py` | Refresh button / on demand |
 | Related emails, Drive docs, open asks per meeting | `meetings/ai/enrich.py` | after each new meeting |
 | Quick links per stack technology: website, docs, API reference, status, changelog, support, GitHub, console | `meetings/ai/stack_links.py` | Refresh (rebuilt every 14 days or when `tech_stack` changes) |
 | Web research: docs, API references, integration guides for your `tech_stack` | `meetings/ai/research.py` | Refresh (meetings of the last 3 days), *Web → Search again* |
@@ -33,10 +33,9 @@ related emails/Drive docs, and daily/weekly briefs. An MCP server lets Claude Co
 | Duplicate action items (same work from the notes and the AI, reworded): merged under the clearest one (+N merged; ticking it ticks all) | `meetings/ai/dedupe_actions.py` (Gemini → Codex → Claude) | after new meetings, Refresh (last 14 days), *Merge duplicates* on a meeting's Actions tab |
 | Refresh all actions: for every meeting of the last 14 days, find missing action items, then merge duplicates and re-group projects (ticks, owners and pins stay) | `meetings/ai/refresh_actions.py` | *Refresh all actions* on the Actions page |
 | Google Workspace access: Workspace CLI (`gwscli`) first, claude.ai connectors as fallback; health check for Settings | `meetings/google/workspace.py`, `meetings/google/gws_mcp.py` | every Google job; Settings → Google Workspace access |
-| Dashboard + API + smart refresh | `server.py`, `ui/app.html` | always (background job) |
-| MCP server (`meetings`) | `mcp_server.py`, served at `http://meeting.localhost:8765/mcp` | the dashboard; Claude Code's stdio entry relays to it |
-| Branded notifications | `brand/notifier.swift` → `notifier/Meetings.app` | on events |
-| CLI | `bin/meetings` | `meetings on / off / pause / refresh / prep [hours] / status / open / logs` |
+| Dashboard + API + smart refresh | `meetings/web/server.py`, `meetings/ui/app.html` | always (background job) |
+| MCP server (`meetings`) | `meetings/web/mcp_server.py`, served at `http://meeting.localhost:8765/mcp` | the dashboard; Claude Code's stdio entry relays to it |
+| The `meetings` command | `meetings/system/cli.py` (run as `python meetings` in a checkout) | `meetings status / start / stop / restart / open / logs / restore / upgrade / uninstall / version`, and `meetings <job>.py` to run any job |
 
 ### Which AI does what
 
@@ -73,7 +72,7 @@ Opening one email in the side panel needs no AI at all: `meetings/google/mail_vi
 
 Install with the one-line installer and the setup page: see the [README](../README.md#install).
 Settings you can change later: the setup page (`/setup`, also under Settings → Setup) and `config.json`
-(`meetings config` shows where it is; [`config.example.json`](../config.example.json) lists every key).
+(`meetings status` shows where it is; [`docs/config.example.json`](config.example.json) lists every key).
 
 ## Daily use
 
@@ -198,8 +197,8 @@ as Dropbox, OneDrive or Google Drive to keep copies off this computer).
 - **Settings → Backup**: last backup, *Back up now*, and the recent backups with *Restore missing data*. Restore only
   adds what is missing on this computer: missing files are copied, and missing lines are appended to the logs (ticks,
   owners, overrides, annotations, chat). Nothing is overwritten or deleted; a local file that differs is kept.
-- New computer / lost folder: install, then *Restore missing data* (or `python3 -X utf8 -I run.py backup.py --restore <file>`) rebuilds it.
-- CLI: `run.py backup.py --now | --force | --list | --verify FILE | --restore FILE`. `MEETINGS_BACKUP_HOURS=0` turns the
+- New computer / lost folder: install, then *Restore missing data* (or `meetings backup.py --restore <file>`) rebuilds it.
+- CLI: `meetings backup.py --now | --force | --list | --verify FILE | --restore FILE`. `MEETINGS_BACKUP_HOURS=0` turns the
   automatic backup off; `MEETINGS_BACKUP_DIR` points it somewhere else.
 
 ## Meeting prep and web research
@@ -247,7 +246,7 @@ offline, and appear in the MCP `list_actions` (plus `add_actions`, so another AI
 
 The dashboard serves MCP at **`http://meeting.localhost:8765/mcp`** (Streamable HTTP, JSON responses; works with the
 2025 protocol versions and the stateless 2026-07-28 one). It shares the dashboard's cache and live job state. The
-stdio entry Claude Code uses (`claude mcp add --scope user meetings -- <python> -X utf8 -I <app folder>/mcp_server.py`; Settings → AI apps shows the exact line)
+stdio entry Claude Code uses (`claude mcp add --scope user meetings -- <python> -X utf8 -I <app folder>/meetings mcp_server.py`; Settings → AI apps shows the exact line)
 relays to it, and answers from the files on disk if the dashboard is not running. Other apps can add the URL
 directly (e.g. `claude mcp add --transport http meetings http://meeting.localhost:8765/mcp`).
 
@@ -257,7 +256,7 @@ Codex uses the same stdio entry:
 # ~/.codex/config.toml
 [mcp_servers.meetings]
 command = "<python>"            # Settings → AI apps shows it
-args = ["-X", "utf8", "-I", "<app folder>/mcp_server.py"]
+args = ["-X", "utf8", "-I", "<app folder>/meetings", "mcp_server.py"]
 ```
 
 - **Context:** `get_context(kind=meeting|event|project, id)` returns one Markdown pack (same as *Copy for AI*,
@@ -355,8 +354,8 @@ append-only). The scripts still run on their own from the command line; the queu
   that copy, then checks for updates. A status pill at the bottom shows *Syncing…*, *Offline · showing data saved
   14:32*, *No internet* or *Up to date*.
 - **Open it at `http://meeting.localhost:8765` in Chrome** (the installed app does) so the service worker can work:
-  then the page itself also opens with the dashboard server stopped. Plain `http://meeting.local` is not a secure
-  origin, so there the page still needs the server, but it keeps the saved data.
+  then the page itself also opens with the dashboard server stopped. Plain `http://localhost:8765` works the same way in
+  Chrome; other browsers may still need the server, but keep the saved data.
 - **Changes made offline** (ticking actions, owners, annotations, project edits, Refresh and job buttons) wait in an
   outbox and are sent in order when the dashboard is reachable again, with progress shown.
 - **No internet:** notes, search and actions keep working. AI work you ask for (meeting Refresh, Prepare, project
@@ -367,8 +366,8 @@ append-only). The scripts still run on their own from the command line; the queu
   when opened.
 - **Failures** (web research, Email & Files, prep, Google Meet import) are logged append-only in
   `Digests/state/failures.jsonl` and retried after 1 h, 6 h and 24 h, then left for you to run by hand. The number
-  next to Refresh lists them; `python3 failures.py` prints them. Usage limits and lost connections don't count.
-- The Geist font is bundled in `ui/fonts/` (SIL Open Font License).
+  next to Refresh lists them; `meetings failures.py` prints them. Usage limits and lost connections don't count.
+- The Geist font is bundled in `meetings/ui/fonts/` (SIL Open Font License).
 
 ## Start, stop and logs
 
@@ -397,9 +396,9 @@ The Mac setup is unchanged; the cloud options only turn on through environment v
 | AI providers | Gemini (Antigravity) → Codex → Claude | Codex → Claude (API key / `claude setup-token`) |
 
 ```sh
-cp .env.example .env        # fill in project, region, bucket, your email, API keys
-cloudrun/deploy.sh          # APIs, bucket, service account, secrets, deploy, IAP access
-cloudrun/sync.sh            # push notes up, pull cloud-made summaries/ticks down (never deletes)
+cp deploy/env.example deploy/.env   # fill in project, region, bucket, your email, API keys
+deploy/cloudrun/deploy.sh           # APIs, bucket, service account, secrets, deploy, IAP access
+deploy/cloudrun/sync.sh             # push notes up, pull cloud-made summaries/ticks down (never deletes)
 ```
 
 - **Private by default:** `--no-allow-unauthenticated` plus IAP; only `ACCESS_EMAIL` can sign in.
@@ -409,10 +408,10 @@ cloudrun/sync.sh            # push notes up, pull cloud-made summaries/ticks dow
   Both are merged by time, so the two never write the same file.
 - **One instance, always-allocated CPU** (`--max-instances 1 --no-cpu-throttling`): Refresh, prep and job state live
   in memory, and background AI jobs need CPU after the response. Instances still scale to zero when idle.
-- **Secrets** live in Secret Manager (`meetings-codex-api-key`, …), never in the image. `.env` is git- and docker-ignored.
-- Run sync on a schedule if you like, e.g. a scheduled job running `cloudrun/sync.sh` every 15 min.
+- **Secrets** live in Secret Manager (`meetings-codex-api-key`, …), never in the image. `deploy/.env` is git- and docker-ignored.
+- Run sync on a schedule if you like, e.g. a scheduled job running `deploy/cloudrun/sync.sh` every 15 min.
 
-Local container test: `docker build -t meetings . && docker run --rm -p 8080:8080 --env-file .env -v <notes folder>:/data/Meetings meetings`
+Local container test: `docker build -f deploy/Dockerfile -t meetings . && docker run --rm -p 8080:8080 --env-file deploy/.env -v <notes folder>:/data/Meetings meetings`
 then open http://localhost:8080.
 
 | Env var | Default | Purpose |
@@ -422,7 +421,7 @@ then open http://localhost:8080.
 | `MEETING_DASH_PORT` / `PORT` | 8765 / 8080 | port |
 | `MEETING_ALLOWED_HOSTS` | – | extra Host names (`.run.app` = any subdomain) |
 | `MEETINGS_INSTANCE` | – | tick-log suffix (`cloud`) |
-| `MEETINGS_REFRESH_STEPS` | all | Refresh steps to run, e.g. `meetings/ai/rollup.py` |
+| `MEETINGS_REFRESH_STEPS` | all | Refresh steps to run, e.g. `rollup.py,projects.py` |
 | `MEETING_LOG_DIR` | `~/Library/Logs` | refresh/job log folder |
 | `CODEX_BIN` / `AGY_BIN` / `CLAUDE_BIN` | Homebrew paths | CLI locations |
 

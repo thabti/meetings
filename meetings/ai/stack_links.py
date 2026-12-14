@@ -6,7 +6,7 @@ product names only), then each URL is checked (dead links dropped).
 Saves a NEW file Digests/research/_stack_links__<time>.json (append-only; newest wins). The dashboard shows the
 links of the technologies a meeting or project mentions (matched on "keywords") at the top of its Web tab.
 
-Usage: stack_links.py [--max-age-days 14] [--force]
+Usage: meetings stack_links.py [--max-age-days 14] [--force]
 Rebuilt when the tech_stack list changes, or when the newest file is older than --max-age-days.
 """
 import concurrent.futures as cf

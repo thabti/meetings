@@ -112,8 +112,16 @@ def safe_to_remove(key, path):
         return False, "it doesn't look like a Meetings notes folder (no Inbox or Digests inside)"
     if key == "backups" and not BACKUP_NAME.match(os.path.basename(path)):
         return False, "not a Meetings backup file"
-    if key == "command" and paths.PLATFORM != "windows" and os.path.basename(path) != "meetings":
-        return False, "not the meetings command"
+    if key == "command" and paths.PLATFORM != "windows":
+        if os.path.basename(path) != "meetings":
+            return False, "not the meetings command"
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                mine = os.path.join(paths.APP_HOME, "") in f.read()
+        except OSError:
+            mine = False
+        if not mine:
+            return False, "it belongs to another Meetings install"
     return True, ""
 
 

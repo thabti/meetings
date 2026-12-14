@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Meetings' background jobs, registered per user (no admin rights) on macOS, Linux and Windows.
 
-Usage: python -X utf8 -I service.py install|uninstall|start|stop|restart|status|info [--dry-run] [--port N]
-       python -X utf8 -I service.py run <job>        (Windows launcher: runs one job with its output in the log)
+Usage: python -X utf8 -I <app>/meetings service.py install|uninstall|start|stop|restart|status|info [--dry-run] [--port N]
+       python -X utf8 -I <app>/meetings service.py run <job>   (Windows launcher: one job, its output in the log)
 
 Jobs (kept small on purpose; the dashboard's own work queue, taskq.py inside server.py, runs the AI roll-ups):
     dashboard  server.py, kept running (and the work queue inside it)
-    sync       export.py every 5 min: new Anarlog recordings (macOS), Google Meet notes after a meeting,
+    sync       anarlog.py every 5 min: new Anarlog recordings (macOS), Google Meet notes after a meeting,
                email/Drive context 30 min before a meeting. Cheap: it only enqueues AI work.
     prep       every 30 min: queues prep.py --upcoming (prep briefs for the next 24 h) in the dashboard's work queue, within the AI budget
 
@@ -58,7 +58,7 @@ class Job(NamedTuple):
 
 JOBS = (
     Job("dashboard", "server.py", (), 0, True, "dashboard and work queue (kept running)"),
-    Job("sync", "export.py", (), 5, True, "new recordings, Google Meet notes and pre-meeting context (every 5 min)"),
+    Job("sync", "anarlog.py", (), 5, True, "new recordings, Google Meet notes and pre-meeting context (every 5 min)"),
     Job("prep", "taskq.py", ("enqueue", "1", "Prep briefs (next 24 h)", "--", "prep.py", "--upcoming", "--hours", "24"), 30, False,
         "queues prep briefs for the next 24 h every 30 min (the dashboard's queue runs them within the AI budget)"),
 )
@@ -79,9 +79,9 @@ def _join(platform):
 
 
 def command(job, python, app_dir, platform="mac"):
-    """The process a job runs: <python> -X utf8 -I <app_dir>/run.py <script> [args] (UTF-8 mode: -I ignores
-    PYTHONUTF8). run.py maps the script name to its module in the meetings/ package (meetings/core/scripts.py)."""
-    return [python, "-X", "utf8", "-I", _join(platform)(app_dir, "run.py"), job.script, *job.args]
+    """The process a job runs: <python> -X utf8 -I <app_dir>/meetings <script> [args] (UTF-8 mode: -I ignores
+    PYTHONUTF8). meetings/__main__.py maps the script name to its module (meetings/core/scripts.py)."""
+    return [python, "-X", "utf8", "-I", _join(platform)(app_dir, "meetings"), job.script, *job.args]
 
 
 def log_path(job, logs, platform="mac"):
@@ -204,7 +204,7 @@ def win_action(job, pythonw, app_dir, env_file=None):
     python -X utf8 -I and its output appended to the job's log (pythonw has no stdout of its own). env_file: the
     job environment saved at install time (a task does not see user variables set after you logged in)."""
     extra = f' --env-file "{env_file}"' if env_file else ""
-    return pythonw, f'-X utf8 -I "{ntpath.join(app_dir, "service.py")}" run {job.name}{extra}'
+    return pythonw, f'-X utf8 -I "{ntpath.join(app_dir, "meetings")}" service.py run {job.name}{extra}'
 
 
 def win_tr(job, pythonw, app_dir, env_file=None):
@@ -287,7 +287,9 @@ def schtasks_create(job, pythonw, app_dir, xml_path=None, schedule=None, env_fil
 
 def task_is_ours(query_xml, app_dir):
     """A registered task we may replace or remove: it carries our mark or runs our app folder."""
-    return OWNED_MARK in query_xml or ntpath.join(app_dir, "service.py").lower() in query_xml.lower()
+    q = query_xml.lower()
+    return OWNED_MARK in query_xml or ntpath.join(app_dir, "service.py").lower() in q \
+        or f'{ntpath.join(app_dir, "meetings")}" service.py run'.lower() in q
 
 
 # ---------- files we own ----------
@@ -639,7 +641,7 @@ class Linux:
         for line in render_cron(c.jobs(), c.python, c.app_dir, c.logs, c.env()):
             print("    " + line)
         if not start:
-            print(f"  To stop it: pkill -f {shlex.quote(os.path.join(c.app_dir, 'server.py'))}")
+            print(f"  To stop it: pkill -f {shlex.quote(os.path.join(c.app_dir, 'meetings') + ' server.py')}")
             return
         start_detached(c)
 
@@ -869,7 +871,7 @@ def main(argv=None):
     ap.add_argument("--dry-run", action="store_true", help="print what would change, change nothing")
     ap.add_argument("--port", type=int, help="pin the dashboard port (MEETING_DASH_PORT) in the jobs")
     ap.add_argument("--python", help="interpreter for the jobs (default: the one running this)")
-    ap.add_argument("--app-dir", help="folder with server.py the jobs run (default: APP_HOME/app)")
+    ap.add_argument("--app-dir", help="the app folder (with meetings/) the jobs run (default: APP_HOME/app)")
     ap.add_argument("--env-file", help="for `run`: JSON environment saved by install (Windows)")
     a = ap.parse_args(argv)
     if a.action == "run":
@@ -886,8 +888,8 @@ def main(argv=None):
         return 0
     b = backend(ctx)
     if a.action == "install":
-        if not os.path.exists(os.path.join(ctx.app_dir, "server.py")) and not ctx.dry:
-            sys.exit(f"no server.py in {ctx.app_dir}: install the app first (install.sh / install.ps1)")
+        if not os.path.exists(os.path.join(ctx.app_dir, "meetings", "__main__.py")) and not ctx.dry:
+            sys.exit(f"no meetings/ package in {ctx.app_dir}: install the app first (install.sh / install.ps1)")
         print(f"Installing Meetings background jobs ({ctx.platform}{', dry run' if ctx.dry else ''})")
         print(f"  python {ctx.python}\n  app    {ctx.app_dir}\n  units  {ctx.unit_dir}")
         make_skeleton(ctx)

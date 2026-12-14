@@ -4,7 +4,7 @@ llm.py (Gemini -> Codex -> Claude) citing the meetings it used.
 
 Scope: everything, one meeting (meeting_id) or one project (project name).
 Every question and answer is appended to Digests/chat/chat.jsonl (chat-<instance>.jsonl in the cloud).
-Usage: chat.py "what did we decide about Segment consent?" [--meeting ID | --project NAME]
+Usage: meetings chat.py "what did we decide about Segment consent?" [--meeting ID | --project NAME]
 """
 import datetime as dt
 import glob

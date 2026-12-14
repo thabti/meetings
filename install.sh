@@ -9,7 +9,7 @@
 #
 # What it does: gets uv (https://docs.astral.sh/uv/) and a private Python 3.12 through it; puts the app into
 # APP_HOME/versions/<ref>-<time> and points APP_HOME/app at it (older versions stay); creates the notes folders;
-# registers the background jobs for your user (service.py: LaunchAgents / systemd --user, no admin rights); adds the
+# registers the background jobs for your user (meetings/system/service.py: LaunchAgents / systemd --user, no admin rights); adds the
 # `meetings` command to ~/.local/bin; waits for the dashboard and opens its setup page.
 
 MEETINGS_REPO="${MEETINGS_REPO:-thabti/meetings}"   # GitHub "owner/name" to download from
@@ -52,9 +52,9 @@ main() {
   [ "$DRY" = 1 ] && info "${Y}dry run: nothing is changed${N}"
   command -v tar >/dev/null 2>&1 || die "tar is needed"
   EXISTING=0; OLDVER=""
-  if [ -L "$APP_HOME/app" ] && [ -f "$APP_HOME/app/server.py" ]; then
+  if [ -L "$APP_HOME/app" ] && { [ -f "$APP_HOME/app/meetings/__main__.py" ] || [ -f "$APP_HOME/app/server.py" ]; }; then
     EXISTING=1
-    OLDVER=$(cat "$APP_HOME/app/VERSION" 2>/dev/null || echo "an earlier version")
+    OLDVER=$(cat "$APP_HOME/app/meetings/VERSION" 2>/dev/null || cat "$APP_HOME/app/VERSION" 2>/dev/null || echo "an earlier version")
     info "${B}Meetings $OLDVER is installed here: this run upgrades it.${N}"
     info "Your notes, settings and backups are kept; the current version stays in $APP_HOME/versions."
   elif [ -f "$APP_HOME/config.json" ]; then
@@ -99,7 +99,7 @@ main() {
   REF_SAFE=$(printf '%s' "$MEETINGS_REF" | tr -c 'A-Za-z0-9._-' '-')
   if [ "$FROM_HERE" = 1 ]; then
     SRC=$(cd "$(dirname "$0")" && pwd)
-    [ -f "$SRC/server.py" ] && [ -f "$SRC/service.py" ] || die "--from-here: no server.py/service.py next to $0"
+    [ -f "$SRC/meetings/__main__.py" ] || die "--from-here: no meetings/ package next to $0"
     NAME="local-$STAMP"; ORIGIN="local:$SRC"
   else
     SRC=""; NAME="$REF_SAFE-$STAMP"; ORIGIN="github:$MEETINGS_REPO@$MEETINGS_REF"
@@ -132,13 +132,13 @@ main() {
     fi
   fi
   if [ "$DRY" = 0 ]; then
-    [ -f "$VDIR/server.py" ] && [ -f "$VDIR/service.py" ] || die "$VDIR does not look like Meetings (no server.py)"
+    [ -f "$VDIR/meetings/__main__.py" ] || die "$VDIR does not look like Meetings (no meetings/ package)"
     printf 'source=%s\nrepo=%s\nref=%s\ninstalled=%s\n' "$ORIGIN" "$MEETINGS_REPO" "$MEETINGS_REF" "$STAMP" \
       > "$VDIR/.install-source"   # a new file in the new version folder
   else
     dry "write $VDIR/.install-source"
   fi
-  NEWVER=$(cat "$VDIR/VERSION" 2>/dev/null || echo "?"); DOWN=0
+  NEWVER=$(cat "$VDIR/meetings/VERSION" 2>/dev/null || cat "$VDIR/VERSION" 2>/dev/null || echo "?"); DOWN=0
   if [ "$EXISTING" = 1 ]; then
     if [ "$OLDVER" = "$NEWVER" ]; then info "reinstalling $NEWVER (same version)"
     else info "upgrading $OLDVER -> $NEWVER"; fi
@@ -150,9 +150,10 @@ main() {
   PREV=""
   [ -L "$APP_HOME/app" ] && PREV=$(readlink "$APP_HOME/app" || true)
   # upgrading: a fresh, verified backup with the version you have, before anything changes
-  # the installed version's own backup: run.py (1.1+) or backup.py at the top (1.0.x)
+  # the installed version's own backup: the meetings package (1.1+), or backup.py at the top (1.0.x)
   OLD_BACKUP=""
-  if [ -f "$APP_HOME/app/run.py" ]; then OLD_BACKUP="$APP_HOME/app/run.py backup.py"
+  if [ -f "$APP_HOME/app/meetings/__main__.py" ]; then OLD_BACKUP="$APP_HOME/app/meetings backup.py"
+  elif [ -f "$APP_HOME/app/run.py" ]; then OLD_BACKUP="$APP_HOME/app/run.py backup.py"
   elif [ -f "$APP_HOME/app/backup.py" ]; then OLD_BACKUP="$APP_HOME/app/backup.py"; fi
   if [ -n "$PREV" ] && [ -n "$OLD_BACKUP" ]; then
     if [ "$DRY" = 1 ]; then
@@ -190,21 +191,21 @@ for p in range(p0, p0+40):
   set -- install
   [ "$PORT_SET" = 1 ] && set -- "$@" --port "$MEETINGS_PORT"
   if [ "$DRY" = 1 ]; then
-    if [ -n "$SRC" ] && [ -n "$PY" ]; then  # preview with the checkout's service.py, rendered for the real paths
-      "$PY" -X utf8 -I "$SRC/service.py" "$@" --dry-run --app-dir "$APP_HOME/app" --python "$APP_HOME/python" </dev/null
+    if [ -n "$SRC" ] && [ -n "$PY" ]; then  # preview with the checkout's service code, rendered for the real paths
+      "$PY" -X utf8 -I "$SRC/meetings" service.py "$@" --dry-run --app-dir "$APP_HOME/app" --python "$APP_HOME/python" </dev/null
     else
-      dry "\"$APP_HOME/python\" -X utf8 -I \"$APP_HOME/app/service.py\" $*"
+      dry "\"$APP_HOME/python\" -X utf8 -I \"$APP_HOME/app/meetings\" service.py $*"
     fi
   else
-    "$APP_HOME/python" -X utf8 -I "$APP_HOME/app/service.py" "$@" --python "$APP_HOME/python" </dev/null
+    "$APP_HOME/python" -X utf8 -I "$APP_HOME/app/meetings" service.py "$@" --python "$APP_HOME/python" </dev/null
   fi
-  INFO_PY="$APP_HOME/python"; INFO_SVC="$APP_HOME/app/service.py"
-  if [ "$DRY" = 1 ]; then INFO_PY="${PY:-python3}"; INFO_SVC="${SRC:+$SRC/service.py}"; fi
+  INFO_PY="$APP_HOME/python"; INFO_SVC="$APP_HOME/app/meetings"
+  if [ "$DRY" = 1 ]; then INFO_PY="${PY:-python3}"; INFO_SVC="${SRC:+$SRC/meetings}"; fi
   NOTES=""; LOGS=""; PORT="$MEETINGS_PORT"; NOTES_N=""; BACKUPS=""; BACKUPS_N=""; SETUP_DONE=0
-  if [ -n "$INFO_SVC" ] && [ -f "$INFO_SVC" ]; then
+  if [ -n "$INFO_SVC" ] && [ -f "$INFO_SVC/__main__.py" ]; then
     set -- info --app-dir "$APP_HOME/app"
     [ "$PORT_SET" = 1 ] && set -- "$@" --port "$MEETINGS_PORT"
-    INFO=$("$INFO_PY" -X utf8 -I "$INFO_SVC" "$@" </dev/null || true)
+    INFO=$("$INFO_PY" -X utf8 -I "$INFO_SVC" service.py "$@" </dev/null || true)
     NOTES=$(printf '%s\n' "$INFO" | sed -n 's/^notes=//p')
     LOGS=$(printf '%s\n' "$INFO" | sed -n 's/^logs=//p')
     PORT=$(printf '%s\n' "$INFO" | sed -n 's/^port=//p')
@@ -218,20 +219,23 @@ for p in range(p0, p0+40):
   # ---- 6. the meetings command ----
   step "6/8 'meetings' command"
   BIN="$HOME/.local/bin"; SHIM="$BIN/meetings"
-  if [ -e "$SHIM" ] || [ -L "$SHIM" ]; then
-    info "$SHIM exists, kept"
+  # ours = made by a Meetings installer for THIS install (another install's command, e.g. a second copy, is left alone)
+  OURS=0; [ -f "$SHIM" ] && grep -q "created by the Meetings installer" "$SHIM" 2>/dev/null && grep -qF "$APP_HOME/" "$SHIM" && OURS=1
+  if { [ -e "$SHIM" ] || [ -L "$SHIM" ]; } && [ "$OURS" = 0 ]; then
+    info "$SHIM exists and is not ours, kept"
   elif [ "$DRY" = 1 ]; then
-    dry "create $SHIM (runs $APP_HOME/python -X utf8 -I $APP_HOME/app/meetings.py)"
+    dry "write $SHIM (runs $APP_HOME/python -X utf8 -I $APP_HOME/app/meetings)"
   else
     mkdir -p "$BIN"
     {
       printf '#!/bin/sh\n# The Meetings command (created by the Meetings installer; safe to delete).\n'
       [ -n "${MEETINGS_HOME:-}" ] && printf 'MEETINGS_HOME=%s; export MEETINGS_HOME\n' "$(shq "$MEETINGS_HOME")"
       [ -n "${MEETING_NOTES_DIR:-}" ] && printf 'MEETING_NOTES_DIR=%s; export MEETING_NOTES_DIR\n' "$(shq "$MEETING_NOTES_DIR")"
-      printf 'exec %s -X utf8 -I %s "$@"\n' "$(shq "$APP_HOME/python")" "$(shq "$APP_HOME/app/meetings.py")"
+      printf 'exec %s -X utf8 -I %s "$@"\n' "$(shq "$APP_HOME/python")" "$(shq "$APP_HOME/app/meetings")"
     } > "$SHIM.new.$$"
     chmod +x "$SHIM.new.$$"
-    if [ -e "$SHIM" ]; then info "$SHIM appeared meanwhile, kept; new one at $SHIM.new.$$"
+    if [ "$OURS" = 1 ]; then mv -f "$SHIM.new.$$" "$SHIM"; info "updated $SHIM"   # our own shim, made by an earlier install
+    elif [ -e "$SHIM" ]; then info "$SHIM appeared meanwhile, kept; new one at $SHIM.new.$$"
     else mv "$SHIM.new.$$" "$SHIM"; info "created $SHIM"; fi
   fi
   case ":$PATH:" in
@@ -274,11 +278,11 @@ for p in range(p0, p0+40):
   [ -n "$NOTES" ] && printf '  Notes       %s%s\n' "$NOTES" "${NOTES_N:+ ($NOTES_N notes, kept)}"
   [ -n "$BACKUPS" ] && printf '  Backups     %s%s\n' "$BACKUPS" "${BACKUPS_N:+ ($BACKUPS_N kept)}"
   [ -n "$LOGS" ] && printf '  Logs        %s\n' "$LOGS"
-  printf '  Commands    meetings status | start | stop | open | logs | upgrade | uninstall\n'
+  printf '  Commands    meetings status | start | stop | open | logs | restore | upgrade | uninstall\n'
   printf '  Upgrade     run this installer again (or: meetings upgrade); older versions stay in %s/versions\n' "$APP_HOME"
   printf '  Uninstall   meetings uninstall (guided: backs up first, keeps everything unless you choose)\n'
   printf '  Claude Code (optional): claude mcp add --scope user meetings -- %s -X utf8 -I %s\n' \
-    "$(shq "$APP_HOME/python")" "$(shq "$APP_HOME/app/mcp_server.py")"
+    "$(shq "$APP_HOME/python")" "$(shq "$APP_HOME/app/meetings") mcp_server.py"
 }
 
 step() { printf '\n%s%s%s\n' "$B" "$*" "$N"; }

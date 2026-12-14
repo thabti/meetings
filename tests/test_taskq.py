@@ -79,9 +79,9 @@ class QueueTests(unittest.TestCase):
 
     def test_offline_waits(self):
         self.q(steps=[["enrich.py", "--missing"]], priority=taskq.P1)
-        self.q(steps=[["export.py"]], priority=taskq.P1)
+        self.q(steps=[["anarlog.py"]], priority=taskq.P1)
         out = taskq.ready(self.tasks(), at=T0, online=False)
-        self.assertEqual([taskq.script(t["steps"]) for t in out], ["export.py"])
+        self.assertEqual([taskq.script(t["steps"]) for t in out], ["anarlog.py"])
 
     def test_defer_on_usage_limit_and_recover(self):
         tid = self.q(steps=[["projects.py", "--force"]], priority=taskq.P0)

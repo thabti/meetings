@@ -2,7 +2,7 @@
 """The background work queue: what runs, in which order, and when — so AI tokens go where they matter.
 
 Every job script stays runnable on its own; the queue only decides WHEN it runs. The dashboard server runs the
-queue (server.queue_runner); other processes (export.py, gemini_sync.py, launchd jobs) just enqueue, because the
+queue (server.queue_runner); other processes (anarlog.py, google_meet.py, launchd jobs) just enqueue, because the
 queue is an append-only file: Digests/state/queue.jsonl, one event per line, replayed to get the current state.
 
 Priorities
@@ -38,8 +38,8 @@ P0, P1, P2, P3 = 0, 1, 2, 3
 NAMES = {P0: "Now", P1: "Soon", P2: "Normal", P3: "Background"}
 DEBOUNCE = {"rollup.py": 30 * 60, "projects.py": 30 * 60, "decisions.py": 30 * 60}  # P2: a burst → one run
 MIN_GAP = {"rollup.py": 7200, "projects.py": 3600, "decisions.py": 3600}  # P2/P3: the brief every 2 h, the rest hourly
-NO_AI = {"export.py", "portfolio.py", "chat_spaces.py"}  # cheap steps (portfolio/chat read: gwscli first)
-NEEDS_NET = True  # every job reads Google, Atlassian or an AI provider; export.py is local but harmless to wait
+NO_AI = {"anarlog.py", "portfolio.py", "chat_spaces.py"}  # cheap steps (portfolio/chat read: gwscli first)
+NEEDS_NET = True  # every job reads Google, Atlassian or an AI provider; anarlog.py is local but harmless to wait
 # weekly P3 slots: script (+ first flag) → (weekday 0=Mon, hour). config "ai_schedule" overrides, e.g. {"research.py": [0, 3]}
 WEEKLY = {"stack_links.py --max-age-days": (1, 3), "projects.py --full": (None, 3), "research.py --missing": (0, 3),
           "decisions.py --force": (4, 3)}   # (None, h) = every day at h
@@ -90,7 +90,7 @@ def _append(ev, path=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     line = json.dumps(ev, ensure_ascii=False) + "\n"
     with open(path, "a", encoding="utf-8") as f:
-        compat.lock(f)  # export.py and the server may append at the same moment
+        compat.lock(f)  # anarlog.py and the server may append at the same moment
         f.write(line)
         f.flush()
         compat.unlock(f)
@@ -170,7 +170,8 @@ def ensure_periodic(path=None, at=None):
 def enqueue(steps, priority=P2, reason="", label="", jobkeys=(), not_before=None, path=None, at=None):
     """Add work (or merge into the same pending/running work). steps = [["enrich.py", "<id>", "--force"], ...].
     Returns the task id."""
-    steps = [[str(x) for x in st] for st in steps if st]
+    from meetings.core import scripts
+    steps = [[scripts.canonical(st[0]), *map(str, st[1:])] for st in steps if st]   # current script names
     if not steps:
         raise ValueError("no steps")
     at, key = at or now(), task_key(steps)

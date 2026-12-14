@@ -5,9 +5,9 @@ implementation guides, focused on the team's technology stack (config.json "tech
 Saves a NEW json file per run in <notes folder>/Digests/research/<meeting>__<time>.json
 (append-only; the dashboard shows the newest file per meeting or calendar event).
 
-Usage: research.py --missing            # meetings from the last 3 days without research
-       research.py <meeting_id> [--force]
-       research.py --event <event_id>   # an upcoming calendar event (used by prep.py)
+Usage: meetings research.py --missing            # meetings from the last 3 days without research
+       meetings research.py <meeting_id> [--force]
+       meetings research.py --event <event_id>   # an upcoming calendar event (used by prep.py)
 Claude may only use the built-in WebSearch and WebFetch tools. Search queries carry technology and topic terms
 only, never people's names, emails or internal figures.
 """
