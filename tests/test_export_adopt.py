@@ -20,7 +20,7 @@ class AdoptTests(unittest.TestCase):
     def test_notes_on_disk_finds_ids_and_the_newest_copy(self):
         d = tempfile.mkdtemp(prefix="meetings-export-test-")
         def note(rel, aid, age):
-            p = os.path.join(d, rel)
+            p = os.path.join(d, *rel.split("/"))
             os.makedirs(os.path.dirname(p), exist_ok=True)
             with open(p, "w", encoding="utf-8") as f:
                 f.write(f'---\ntitle: "T"\nanarlog_id: {aid}\n---\n# T\n')
