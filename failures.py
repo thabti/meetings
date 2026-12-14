@@ -31,6 +31,66 @@ LIMIT = re.compile(r"usage limit|rate[ -]?limit|limit (?:reached|exceeded)|reach
                    r"resets? (?:at|in|on)\b|\b429\b|quota|overloaded|too many requests", re.I)
 
 
+RESETS = re.compile(r"(?:resets?|try again|retry|available again)\s+in\s+((?:\d+\s*(?:d|h|m|s)[a-z]*\s*,?\s*)+)", re.I)
+AUTH = re.compile(r"not (?:logged|signed) in|log ?in required|please (?:log|sign) in|unauthori[sz]ed|\b401\b|"
+                  r"invalid (?:api )?key|authenticat|expired token|credentials", re.I)
+NETWORK = re.compile(r"getaddrinfo|ENOTFOUND|ECONNREFUSED|ECONNRESET|network is unreachable|could not resolve|"
+                     r"connection (?:refused|reset|error)|no internet|offline", re.I)
+PROVIDER_NAMES = {"antigravity": "Gemini (Antigravity)", "codex": "Codex", "claude": "Claude Code"}
+
+
+def reset_after(msg):
+    """'Resets in 41h1m2s' / 'try again in 2 hours' -> a timedelta, or None."""
+    import datetime as dt
+    m = RESETS.search(str(msg or ""))
+    if not m:
+        return None
+    secs = 0
+    for n, unit in re.findall(r"(\d+)\s*([dhms])", m.group(1).lower()):
+        secs += int(n) * {"d": 86400, "h": 3600, "m": 60, "s": 1}[unit]
+    return dt.timedelta(seconds=secs) if secs else None
+
+
+def explain(msg, provider=""):
+    """A plain-language version of an AI tool's error for the page: {kind, title, detail, reset_at, raw}."""
+    import datetime as dt
+    raw = str(msg or "").strip()
+    text = re.sub(r"^all providers failed:\s*", "", raw)
+    name = PROVIDER_NAMES.get(provider, provider or "This tool")
+    after = reset_after(text)
+    reset_at = (dt.datetime.now().astimezone() + after) if after else None
+
+    def when(t):
+        days = (t.date() - dt.date.today()).days
+        day = "today" if days == 0 else "tomorrow" if days == 1 else t.strftime("%A")
+        return f"{day} at {t:%H:%M}"
+    if is_limit(text):
+        out = {"kind": "limit", "title": "Usage limit reached",
+               "detail": f"{name} has used up the quota of your plan"
+                         + (f"; it resets {when(reset_at)} (in {_span(after)})." if reset_at else ".")
+                         + " Meetings uses your next AI tool until then; upgrading your plan raises the limit."}
+    elif AUTH.search(text):
+        out = {"kind": "auth", "title": "Not signed in",
+               "detail": f"{name} needs you to sign in again. Use Sign in in its ⋯ menu."}
+    elif NETWORK.search(text):
+        out = {"kind": "network", "title": "No connection",
+               "detail": f"{name} couldn't reach its service. Check the internet connection and try again."}
+    elif re.search(r"timed? ?out", text, re.I):
+        out = {"kind": "timeout", "title": "No answer in time",
+               "detail": f"{name} didn't answer within the time limit. It may be busy; try again in a minute."}
+    elif re.search(r"not installed|no such file|command not found|not found", text, re.I):
+        out = {"kind": "missing", "title": "Not installed", "detail": f"{name} isn't installed on this computer."}
+    else:
+        out = {"kind": "other", "title": "The test didn't work", "detail": f"{name} returned an error (details below)."}
+    return {**out, "reset_at": reset_at.isoformat(timespec="minutes") if reset_at else None, "raw": raw[-1500:]}
+
+
+def _span(td):
+    h, m = divmod(int(td.total_seconds()) // 60, 60)
+    d, h = divmod(h, 24)
+    return " ".join(x for x in (f"{d} d" if d else "", f"{h} h" if h else "", f"{m} min" if m and not d else "") if x) or "1 min"
+
+
 def is_limit(msg):
     """True when an error is a usage/rate limit: not the item's fault (don't back off), stop the batch."""
     return bool(LIMIT.search(str(msg or "")))

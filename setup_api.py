@@ -553,7 +553,12 @@ def test_ai(body):
     try:
         data, used = llm.run_json('This is a connection test. Return {"ok": true}.', schema, timeout=60, order=[provider])
     except Exception as ex:  # noqa: BLE001 - report any provider failure to the page
-        return 200, dict(res, ok=False, mode="request", error=str(ex)[-400:], seconds=round(time.time() - t0, 1))
+        import failures
+        p = failures.explain(str(ex), provider)
+        if p["kind"] == "limit":
+            llm._mark_limited(provider, str(ex))   # don't keep trying it until it resets
+            _CACHE.pop("accounts", None)
+        return 200, dict(res, ok=False, mode="request", error=p["title"], problem=p, seconds=round(time.time() - t0, 1))
     return 200, dict(res, ok=data.get("ok") is True, mode="request", provider_used=used, answer=data,
                      seconds=round(time.time() - t0, 1))
 
@@ -599,6 +604,14 @@ def accounts(force=False):
         for k in ("claude", "codex"):
             got[k]["version"] = t.get(k, {}).get("version")
             got[k].pop("path", None)
+        try:   # tools paused after a usage limit, and until when (llm.py)
+            import llm
+            lim = llm.limited_until()
+            for prov, key in (("antigravity", "agy"), ("codex", "codex"), ("claude", "claude")):
+                if prov in lim:
+                    got[key]["limited_until"] = lim[prov].isoformat(timespec="minutes")
+        except Exception:
+            pass
         got["platform"] = paths.PLATFORM
         return got
     return _cached("accounts", scan, ttl=30, force=force)

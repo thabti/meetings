@@ -151,7 +151,9 @@ def limited_until():
 
 def _mark_limited(name, err):
     os.makedirs(os.path.dirname(LIMITS), exist_ok=True)
-    until = dt.datetime.now().astimezone() + dt.timedelta(minutes=COOLDOWN_MIN)
+    import failures   # the provider's own reset time when it says one ("Resets in 41h1m2s"), at most a week
+    after = failures.reset_after(err)
+    until = dt.datetime.now().astimezone() + (min(after, dt.timedelta(days=7)) if after else dt.timedelta(minutes=COOLDOWN_MIN))
     with open(LIMITS, "a", encoding="utf-8") as f:
         f.write(json.dumps({"provider": name, "until": until.isoformat(timespec="seconds"), "error": str(err)[:200]}) + "\n")
 

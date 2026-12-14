@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.5 (2026-12-14)
+
+- AI tool errors in plain language: "Usage limit reached: Gemini resets Wednesday at 09:42; Meetings uses your next AI
+  tool until then", "Not signed in", "No connection", "No answer in time"; the raw text is under Technical details.
+- A usage limit pauses that tool until the reset time it reports (e.g. "Resets in 41h"), instead of retrying every
+  hour; the setup page shows "Limit reached · back Wednesday at 09:42" and which tool writes summaries meanwhile.
+
 ## 1.0.4 (2026-12-14)
 
 - Upgrades really run the new code: the installer stops the running dashboard (a new local-only `/api/shutdown`),

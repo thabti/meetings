@@ -117,6 +117,9 @@ input[aria-invalid=true] { border-color: var(--red); }
 label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .signin { margin-top: 10px; display: grid; gap: 8px; }
 .signin:empty { display: none; }
+.msg.warn { background: var(--warn-bg); border-color: var(--warn-line); color: var(--text-2); }
+.problem details { margin-top: 6px; } .problem summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+.problem pre { margin: 6px 0 0; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font: 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto; color: var(--text-2); }
 .restore { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: var(--surface); }
 .restore > summary { cursor: pointer; padding: 12px 0; font-size: 14px; color: var(--text-2); list-style: none; }
 .restore > summary::-webkit-details-marker { display: none; } .restore > summary::before { content: '↺  '; color: var(--accent); font-weight: 700; }
@@ -444,7 +447,7 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
             </li>
             <li data-gs="signin">
               <div class="gsh"><b>Sign in</b></div>
-              <p>Meetings opens Google's sign-in; choose your work account and allow access.</p>
+              <p>A small Google window opens. Choose your work account and allow <b>read-only</b> access; it closes by itself when you're done.</p>
               <div class="acts"><button class="btn sm primary" type="button" id="gLogin">Sign in with Google</button>
                 <button class="btn sm" type="button" id="gCancel" hidden>Cancel</button></div>
               <div class="msg info" id="gLoginMsg" role="status" aria-live="polite"></div>
@@ -725,17 +728,34 @@ async function googlePoll(refresh) {
 function googleWatch() { if (!ST?.google || ST.google.checking) googlePoll(false); }
 $('#gRecheck').addEventListener('click', () => { $('#gStatus').innerHTML = '<span class="muted">Checking…</span>'; googlePoll(true); });
 
+// Sign-in: one click opens a small Google window at once (a popup must open inside the click, or Chrome blocks it);
+// it shows "Preparing…" while gwscli starts (~30 s), then goes to Google, and closes itself when access is granted.
+let gWin = null, gWinOn = false, gT0 = 0;  // gWinOn: the window is on Google (cross-origin: no properties on it)
+function gWinWrite(text) {
+  if (!gWin || gWinOn) return;
+  try {
+    gWin.document.title = 'Sign in to Google · Meetings';
+    gWin.document.body.style.cssText = 'margin:0;display:grid;place-items:center;height:100vh;font:15px -apple-system,system-ui,sans-serif;color:#4a4a45;background:#fffefa;text-align:center';
+    gWin.document.body.textContent = text;
+  } catch { /* already on Google */ }
+}
+function gWinClose() { try { gWin?.close(); } catch {} gWin = null; gWinOn = false; }
 function loginUI(l) {
   const busy = l.state === 'starting' || l.state === 'waiting';
   $('#gLogin').disabled = busy; $('#gCancel').hidden = !busy;
-  const el = $('#gLoginMsg');
-  if (l.state === 'starting') msg(el, 'Preparing the Google sign-in page… (about 30 seconds)', 'info');
+  const el = $('#gLoginMsg'), secs = gT0 ? Math.round((Date.now() - gT0) / 1000) : 0;
+  if (l.state === 'starting') { msg(el, `Preparing Google sign-in… ${secs ? secs + ' s' : ''} (usually about 30 seconds)`, 'info'); gWinWrite('Preparing Google sign-in…'); }
   else if (l.state === 'waiting' && l.url) {
+    if (gWin && !gWin.closed && !gWinOn) { gWinOn = true; try { gWin.location.replace(l.url); } catch {} }
+    const inWin = gWinOn;  // once on Google, its opener policy hides whether the window is still open
     el.className = 'msg info';
-    el.innerHTML = `The sign-in page is ready. <a class="btn sm primary" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="margin:6px 0">Open Google sign-in</a><br>
-      Choose your account and allow access; this page updates when you're done. <button class="link" type="button" data-copytxt="${esc(l.url)}">Copy link</button>`;
-  } else if (l.state === 'done') { msg(el, 'Signed in. Checking access…', ''); googlePoll(true); }
-  else if (l.state === 'failed') msg(el, "Sign-in didn't finish: " + (l.error || 'unknown error'), 'err');
+    el.innerHTML = inWin
+      ? `Finish in the Google window: choose your work account and allow read-only access. This page updates when you're done.
+         <br>Closed it, or nothing opened? <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">Open Google sign-in in a tab</a> · <button class="link" type="button" data-copytxt="${esc(l.url)}">Copy link</button>`
+      : `The sign-in page is ready. <a class="btn sm primary" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="margin:6px 0">Open Google sign-in</a><br>
+         Choose your work account and allow read-only access; this page updates when you're done. <button class="link" type="button" data-copytxt="${esc(l.url)}">Copy link</button>`;
+  } else if (l.state === 'done') { gWinClose(); msg(el, 'Signed in. Checking access…', ''); googlePoll(true); }
+  else if (l.state === 'failed') { gWinClose(); msg(el, "Sign-in didn't finish: " + (l.error || 'unknown error') + '. Press Sign in with Google to try again.', 'err'); }
   else msg(el, '', 'info');
 }
 async function loginPoll(start) {
@@ -743,10 +763,18 @@ async function loginPoll(start) {
   const r = start ? await api('/api/setup/google-login', {}) : await api('/api/setup/google-login');
   const l = r.ok ? r.data : {state: 'failed', error: errText(r.data)};
   loginUI(l);
-  if (l.state === 'starting' || l.state === 'waiting') lTimer = setTimeout(() => loginPoll(false), 2000);
+  if (l.state === 'starting' || l.state === 'waiting') lTimer = setTimeout(() => loginPoll(false), 1500);
+  else gT0 = 0;
 }
-$('#gLogin').addEventListener('click', () => loginPoll(true));
-$('#gCancel').addEventListener('click', async () => { await api('/api/setup/google-login', {cancel: true}); loginPoll(false); });
+$('#gLogin').addEventListener('click', () => {
+  gT0 = Date.now();
+  const w = 520, h = 680, x = Math.max(0, (screenX || 0) + (outerWidth - w) / 2), y = Math.max(0, (screenY || 0) + (outerHeight - h) / 2);
+  gWinClose();
+  gWin = window.open('', 'meetings-google-signin', `popup,width=${w},height=${h},left=${Math.round(x)},top=${Math.round(y)}`);
+  gWinWrite('Preparing Google sign-in…');
+  loginPoll(true);
+});
+$('#gCancel').addEventListener('click', async () => { gWinClose(); await api('/api/setup/google-login', {cancel: true}); loginPoll(false); });
 
 document.querySelectorAll('#gsrc input').forEach(x => x.addEventListener('change', async () => {
   touched.gsrc = true;
@@ -794,14 +822,23 @@ function toolState(p) {
   const key = ACC_KEY[p], a = ACC?.[key], t = (ST?.tools || {})[PROV[p].tool] || {};
   const installed = a ? a.installed : t.installed, signed = a?.signed_in;
   const canSign = key === 'claude' || key === 'codex';
-  const ready = installed && (signed === true || (signed == null && !canSign));
-  return {key, a, installed, signed, canSign, ready, version: a?.version || t.version};
+  const limited = a?.limited_until && new Date(a.limited_until) > new Date() ? new Date(a.limited_until) : null;
+  const ready = installed && !limited && (signed === true || (signed == null && !canSign));
+  return {key, a, installed, signed, canSign, ready, limited, version: a?.version || t.version};
+}
+const whenText = d => { const days = Math.round((new Date(d.toDateString()) - new Date(new Date().toDateString())) / 864e5);
+  return (days === 0 ? 'today' : days === 1 ? 'tomorrow' : d.toLocaleDateString([], {weekday: 'long'})) + ' at ' + d.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); };
+function problemHtml(pb) {   // a tool's error, in plain language; the raw text one click away
+  return `<div class="msg ${pb.kind === 'limit' ? 'warn' : 'err'} problem" role="status"><b>${esc(pb.title)}.</b> ${esc(pb.detail)}
+    ${pb.raw ? `<details><summary>Technical details</summary><pre>${esc(pb.raw)}</pre></details>` : ''}</div>`;
 }
 function renderReady() {
   const el = $('#aiReady'); if (!ACC) { el.className = 'ready'; el.innerHTML = '<span class="ico">…</span><span>Checking which AI tools are installed and signed in…</span>'; return; }
   const ready = order.filter(p => toolState(p).ready);
   if (ready.length) { el.className = 'ready ok';
-    el.innerHTML = `<span class="ico">✓</span><span><b>You're set.</b> ${esc(PROV[ready[0]].name)} writes your summaries${ready.length > 1 ? `; ${ready.slice(1).map(p => esc(PROV[p].name)).join(' and ')} ${ready.length > 2 ? 'are' : 'is'} the backup` : ''}.</span>`; }
+    const paused = order.filter(p => toolState(p).limited);
+    el.innerHTML = `<span class="ico">✓</span><span><b>You're set.</b> ${esc(PROV[ready[0]].name)} writes your summaries${ready.length > 1 ? `; ${ready.slice(1).map(p => esc(PROV[p].name)).join(' and ')} ${ready.length > 2 ? 'are' : 'is'} the backup` : ''}.`
+      + (paused.length ? ` ${paused.map(p => `${esc(PROV[p].name)} is paused (usage limit) until ${esc(whenText(toolState(p).limited))}`).join('; ')}.` : '') + '</span>'; }
   else { el.className = 'ready warn';
     el.innerHTML = '<span class="ico">!</span><span><b>Connect one tool</b> to get summaries and action items. Installing takes a minute; then press Sign in.</span>'; }
 }
@@ -812,6 +849,7 @@ function renderProviders() {
   $('#provList').innerHTML = order.map((p, i) => {
     const P = PROV[p], st = toolState(p), r = provRes[p], key = st.key;
     const chip = !ACC ? '' : !st.installed ? '<span class="chip">Not installed</span>'
+      : st.limited ? `<span class="chip warn" title="Usage limit reached">Limit reached · back ${esc(whenText(st.limited))}</span>`
       : st.signed === true ? `<span class="chip ok">✓ Connected${st.a?.detail ? ' · ' + esc(st.a.detail) : ''}</span>`
       : st.signed === false ? '<span class="chip warn">Not signed in</span>' : `<span class="chip ok">✓ Installed${st.version ? ' · ' + esc(st.version) : ''}</span>`;
     const open = openRows.has(p) || (!st.installed && ACC && !order.some(q => toolState(q).ready) && i === 0);
@@ -828,7 +866,7 @@ function renderProviders() {
       open ? `<div class="small">${st.installed ? 'Install' : 'Install it with one of these, then press <b>Check again</b> above'}:</div>${cmdsHtml(st.a, `<div class="small">${P.hint}</div>`)}`
         + (p === 'antigravity' ? '<div class="small muted">Then run <code>agy</code> once in a terminal to sign in.</div>' : '') : '',
       st.canSign ? `<div class="signin">${signinHtml(key)}</div>` : '',
-      r ? `<div class="msg ${r.kind}" role="status">${esc(r.text)}</div>` : ''].join('');
+      r ? (r.problem ? problemHtml(r.problem) : `<div class="msg ${r.kind}" role="status">${esc(r.text)}</div>`) : ''].join('');
     return `<li class="tool ${st.ready ? 'on' : ''}" data-prov="${p}">
       <div class="trow">
         <div class="prio"><button type="button" data-move="-1" aria-label="Use ${esc(P.name)} earlier" ${i === 0 ? 'disabled' : ''}>▲</button><span class="n" aria-label="Position ${i + 1}">${i + 1}</span><button type="button" data-move="1" aria-label="Use ${esc(P.name)} later" ${i === order.length - 1 ? 'disabled' : ''}>▼</button></div>
@@ -933,7 +971,8 @@ $('#provList').addEventListener('click', async e => {
   const d = r.data || {};
   provRes[p] = !r.ok ? {kind: 'err', text: errText(d)}
     : d.ok ? {kind: '', text: d.mode === 'request' ? `Works: answered in ${d.seconds} s.` : `Found ${d.version ? 'version ' + d.version : ''}. Use "Test" to check it's signed in.`}
-    : {kind: 'err', text: d.installed === false ? 'Not installed.' : (d.error || 'Failed.')};
+    : {kind: 'err', text: d.installed === false ? 'Not installed.' : (d.error || 'Failed.'), problem: d.problem};
+  if (d.problem?.kind === 'limit') loadAccounts(true);   // show the pause on its chip and in the banner
   renderProviders();
 });
 async function saveOrder() {
