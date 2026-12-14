@@ -51,6 +51,15 @@ main() {
   info "$OS $ARCH; app folder: $APP_HOME"
   [ "$DRY" = 1 ] && info "${Y}dry run: nothing is changed${N}"
   command -v tar >/dev/null 2>&1 || die "tar is needed"
+  EXISTING=0; OLDVER=""
+  if [ -L "$APP_HOME/app" ] && [ -f "$APP_HOME/app/server.py" ]; then
+    EXISTING=1
+    OLDVER=$(cat "$APP_HOME/app/VERSION" 2>/dev/null || echo "an earlier version")
+    info "${B}Meetings $OLDVER is installed here: this run upgrades it.${N}"
+    info "Your notes, settings and backups are kept; the current version stays in $APP_HOME/versions."
+  elif [ -f "$APP_HOME/config.json" ]; then
+    info "Found settings from an earlier install ($APP_HOME/config.json): they are kept and used again."
+  fi
 
   # ---- 2. uv ----
   step "2/8 uv (Python manager)"
@@ -129,6 +138,15 @@ main() {
   else
     dry "write $VDIR/.install-source"
   fi
+  NEWVER=$(cat "$VDIR/VERSION" 2>/dev/null || echo "?"); DOWN=0
+  if [ "$EXISTING" = 1 ]; then
+    if [ "$OLDVER" = "$NEWVER" ]; then info "reinstalling $NEWVER (same version)"
+    else info "upgrading $OLDVER -> $NEWVER"; fi
+    if [ "$OLDVER" != "$NEWVER" ] && [ "$NEWVER" != "?" ] && [ "$OLDVER" != "an earlier version" ] \
+       && [ "$(printf '%s\n%s\n' "$OLDVER" "$NEWVER" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1)" = "$NEWVER" ]; then
+      info "${Y}note: $NEWVER is older than the installed $OLDVER.${N} Your data is kept either way."; DOWN=1
+    fi
+  fi
   PREV=""
   [ -L "$APP_HOME/app" ] && PREV=$(readlink "$APP_HOME/app" || true)
   # upgrading: a fresh, verified backup with the version you have, before anything changes
@@ -150,6 +168,20 @@ main() {
   run ln -sfn "$PY" "$APP_HOME/python"
 
   # ---- 5. notes folders and background jobs ----
+  if [ "$EXISTING" = 0 ] && [ "$PORT_SET" != 1 ] && [ ! -f "$APP_HOME/config.json" ] && [ -n "$PY" ]; then
+    FREE=$("$PY" -c 'import socket,sys
+p0=int(sys.argv[1])
+for p in range(p0, p0+40):
+    s=socket.socket()
+    try:
+        s.bind(("127.0.0.1", p)); print(p); break
+    except OSError: pass
+    finally: s.close()' "$MEETINGS_PORT" 2>/dev/null || true)
+    if [ -n "$FREE" ] && [ "$FREE" != "$MEETINGS_PORT" ]; then
+      info "${Y}port $MEETINGS_PORT is already in use on this computer;${N} Meetings will use $FREE"
+      MEETINGS_PORT="$FREE"; PORT_SET=1
+    fi
+  fi
   step "5/8 Notes folders and background jobs"
   set -- install
   [ "$PORT_SET" = 1 ] && set -- "$@" --port "$MEETINGS_PORT"
@@ -164,7 +196,7 @@ main() {
   fi
   INFO_PY="$APP_HOME/python"; INFO_SVC="$APP_HOME/app/service.py"
   if [ "$DRY" = 1 ]; then INFO_PY="${PY:-python3}"; INFO_SVC="${SRC:+$SRC/service.py}"; fi
-  NOTES=""; LOGS=""; PORT="$MEETINGS_PORT"
+  NOTES=""; LOGS=""; PORT="$MEETINGS_PORT"; NOTES_N=""; BACKUPS=""; BACKUPS_N=""; SETUP_DONE=0
   if [ -n "$INFO_SVC" ] && [ -f "$INFO_SVC" ]; then
     set -- info --app-dir "$APP_HOME/app"
     [ "$PORT_SET" = 1 ] && set -- "$@" --port "$MEETINGS_PORT"
@@ -172,6 +204,10 @@ main() {
     NOTES=$(printf '%s\n' "$INFO" | sed -n 's/^notes=//p')
     LOGS=$(printf '%s\n' "$INFO" | sed -n 's/^logs=//p')
     PORT=$(printf '%s\n' "$INFO" | sed -n 's/^port=//p')
+    NOTES_N=$(printf '%s\n' "$INFO" | sed -n 's/^notes_count=//p')
+    BACKUPS=$(printf '%s\n' "$INFO" | sed -n 's/^backups=//p')
+    BACKUPS_N=$(printf '%s\n' "$INFO" | sed -n 's/^backup_count=//p')
+    SETUP_DONE=$(printf '%s\n' "$INFO" | sed -n 's/^setup_done=//p')
     PORT="${PORT:-$MEETINGS_PORT}"
   fi
 
@@ -215,21 +251,28 @@ main() {
   fi
 
   # ---- 8. open the setup page ----
-  step "8/8 Setup page"
-  SETUP="http://localhost:$PORT/setup"
+  if [ "$EXISTING" = 1 ] || [ "$SETUP_DONE" = 1 ]; then
+    step "8/8 Dashboard"; SETUP="http://localhost:$PORT/"
+  else
+    step "8/8 Setup page"; SETUP="http://localhost:$PORT/setup"
+  fi
   if [ "$OPEN" = 0 ]; then info "open $SETUP when you are ready"
   elif [ "$DRY" = 1 ]; then dry "open $SETUP in the browser"
   elif [ "$UP" = 1 ]; then open_browser "$SETUP"; info "opened $SETUP"
   else info "open $SETUP once the dashboard runs"; fi
 
-  printf '\n%sDone.%s\n' "$B" "$N"
+  if [ "$EXISTING" = 1 ] && [ "$OLDVER" = "$NEWVER" ]; then printf '\n%sReinstalled Meetings %s.%s\n' "$B" "$NEWVER" "$N"
+  elif [ "$EXISTING" = 1 ] && [ "$DOWN" = 1 ]; then printf '\n%sSwitched to Meetings %s (was %s).%s\n' "$B" "$NEWVER" "$OLDVER" "$N"
+  elif [ "$EXISTING" = 1 ]; then printf '\n%sUpgraded: Meetings %s -> %s.%s\n' "$B" "$OLDVER" "$NEWVER" "$N"
+  else printf '\n%sDone: Meetings %s is installed.%s\n' "$B" "$NEWVER" "$N"; fi
   printf '  Dashboard   http://localhost:%s/\n' "$PORT"
   printf '  App         %s (version %s)\n' "$APP_HOME" "$NAME"
-  [ -n "$NOTES" ] && printf '  Notes       %s\n' "$NOTES"
+  [ -n "$NOTES" ] && printf '  Notes       %s%s\n' "$NOTES" "${NOTES_N:+ ($NOTES_N notes, kept)}"
+  [ -n "$BACKUPS" ] && printf '  Backups     %s%s\n' "$BACKUPS" "${BACKUPS_N:+ ($BACKUPS_N kept)}"
   [ -n "$LOGS" ] && printf '  Logs        %s\n' "$LOGS"
   printf '  Commands    meetings status | start | stop | open | logs | upgrade | uninstall\n'
   printf '  Upgrade     run this installer again (or: meetings upgrade); older versions stay in %s/versions\n' "$APP_HOME"
-  printf '  Uninstall   meetings uninstall (unregisters the jobs; your notes and the app folder are kept)\n'
+  printf '  Uninstall   meetings uninstall (guided: backs up first, keeps everything unless you choose)\n'
   printf '  Claude Code (optional): claude mcp add --scope user meetings -- %s -X utf8 -I %s\n' \
     "$(shq "$APP_HOME/python")" "$(shq "$APP_HOME/app/mcp_server.py")"
 }

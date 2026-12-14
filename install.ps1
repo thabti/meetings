@@ -37,6 +37,15 @@ function Install-Meetings {
     $AppHome = if ($env:MEETINGS_HOME) { $env:MEETINGS_HOME } else { Join-Path $env:LOCALAPPDATA 'Meetings' }
     Info "Windows $([Environment]::OSVersion.Version) $env:PROCESSOR_ARCHITECTURE; app folder: $AppHome"
     if ($Dry) { Info 'dry run: nothing is changed' }
+    $OldApp = Join-Path $AppHome 'app'
+    $OldVer = $null
+    if (Test-Path (Join-Path $OldApp 'server.py')) {
+        $OldVer = if (Test-Path (Join-Path $OldApp 'VERSION')) { (Get-Content (Join-Path $OldApp 'VERSION') -TotalCount 1).Trim() } else { 'an earlier version' }
+        Write-Host "  Meetings $OldVer is installed here: this run upgrades it." -ForegroundColor Cyan
+        Info "Your notes, settings and backups are kept; the current version stays in $AppHome\versions."
+    } elseif (Test-Path (Join-Path $AppHome 'config.json')) {
+        Info "Found settings from an earlier install ($AppHome\config.json): they are kept and used again."
+    }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     # ---- 2. uv ----
@@ -129,6 +138,16 @@ function Install-Meetings {
         }
     }
 
+    $NewVer = if (Test-Path (Join-Path $VDir 'VERSION')) { (Get-Content (Join-Path $VDir 'VERSION') -TotalCount 1).Trim() } else { '?' }
+    $Down = $false
+    if ($OldVer) {
+        if ($OldVer -eq $NewVer) { Info "reinstalling $NewVer (same version)" } else { Info "upgrading $OldVer -> $NewVer" }
+        $a = $null; $b = $null
+        if ([version]::TryParse($OldVer, [ref]$a) -and [version]::TryParse($NewVer, [ref]$b) -and $b -lt $a) {
+            $Down = $true; Write-Host "  note: $NewVer is older than the installed $OldVer. Your data is kept either way." -ForegroundColor Yellow
+        }
+    }
+
     # the app pointer: a junction APP\app -> versions\<new>. An older junction is renamed aside (never deleted).
     $AppLink = Join-Path $AppHome 'app'
     $AppDir = $AppLink
@@ -163,6 +182,14 @@ function Install-Meetings {
     }
 
     # ---- 5. notes folders and background jobs ----
+    if (-not $OldVer -and -not $PortSet -and -not (Test-Path (Join-Path $AppHome 'config.json'))) {
+        foreach ($p in $Port..($Port + 39)) {   # a fresh install whose port is taken: the next free one
+            $l = $null
+            try { $l = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, $p); $l.Start(); $l.Stop()
+                  if ($p -ne $Port) { Write-Host "  port $Port is already in use on this computer; Meetings will use $p" -ForegroundColor Yellow; $Port = $p; $PortSet = $true }
+                  break } catch { if ($l) { try { $l.Stop() } catch {} } }
+        }
+    }
     Step '5/8 Notes folders and background jobs'
     $SvcArgs = @('install', '--python', $Py)
     if ($PortSet) { $SvcArgs += @('--port', "$Port") }
@@ -175,7 +202,7 @@ function Install-Meetings {
         if ($LASTEXITCODE -ne 0) { throw 'registering the background jobs failed (see above)' }
     }
     $InfoSvc = if ($Dry) { if ($Src) { Join-Path $Src 'service.py' } else { $null } } else { Join-Path $AppDir 'service.py' }
-    $Notes = ''; $Logs = ''
+    $Notes = ''; $Logs = ''; $NotesN = ''; $Backups = ''; $BackupsN = ''; $SetupDone = $false
     if ($InfoSvc -and $Py) {
         $InfoArgs = @('info', '--app-dir', $AppDir)
         if ($PortSet) { $InfoArgs += @('--port', "$Port") }
@@ -183,6 +210,10 @@ function Install-Meetings {
             if ($line -like 'notes=*') { $Notes = $line.Substring(6) }
             elseif ($line -like 'logs=*') { $Logs = $line.Substring(5) }
             elseif ($line -like 'port=*') { $Port = [int]$line.Substring(5) }
+            elseif ($line -like 'notes_count=*') { $NotesN = $line.Substring(12) }
+            elseif ($line -like 'backups=*') { $Backups = $line.Substring(8) }
+            elseif ($line -like 'backup_count=*') { $BackupsN = $line.Substring(13) }
+            elseif ($line -eq 'setup_done=1') { $SetupDone = $true }
         }
     }
 
@@ -229,8 +260,8 @@ function Install-Meetings {
     }
 
     # ---- 8. open the setup page ----
-    Step '8/8 Setup page'
-    $Setup = "http://localhost:$Port/setup"
+    if ($OldVer -or $SetupDone) { Step '8/8 Dashboard'; $Setup = "http://localhost:$Port/" }
+    else { Step '8/8 Setup page'; $Setup = "http://localhost:$Port/setup" }
     if ($NoOpen) { Info "open $Setup when you are ready" }
     elseif ($Dry) { DryNote "open $Setup in the browser" }
     elseif ($Up) {
@@ -242,14 +273,18 @@ function Install-Meetings {
     } else { Info "open $Setup once the dashboard runs" }
 
     Write-Host ''
-    Write-Host 'Done.' -ForegroundColor Green
+    if ($OldVer -and $OldVer -eq $NewVer) { Write-Host "Reinstalled Meetings $NewVer." -ForegroundColor Green }
+    elseif ($OldVer -and $Down) { Write-Host "Switched to Meetings $NewVer (was $OldVer)." -ForegroundColor Green }
+    elseif ($OldVer) { Write-Host "Upgraded: Meetings $OldVer -> $NewVer." -ForegroundColor Green }
+    else { Write-Host "Done: Meetings $NewVer is installed." -ForegroundColor Green }
     Info "Dashboard   http://localhost:$Port/"
     Info "App         $AppHome (version $Name)"
-    if ($Notes) { Info "Notes       $Notes" }
+    if ($Notes) { Info ("Notes       $Notes" + $(if ($NotesN) { " ($NotesN notes, kept)" } else { '' })) }
+    if ($Backups) { Info ("Backups     $Backups" + $(if ($BackupsN) { " ($BackupsN kept)" } else { '' })) }
     if ($Logs) { Info "Logs        $Logs" }
     Info 'Commands    meetings status | start | stop | open | logs | upgrade | uninstall'
     Info "Upgrade     run this installer again (or: meetings upgrade); older versions stay in $Versions"
-    Info 'Uninstall   meetings uninstall (unregisters the jobs; your notes and the app folder are kept)'
+    Info 'Uninstall   meetings uninstall (guided: backs up first, keeps everything unless you choose)'
     Info "Claude Code (optional): claude mcp add --scope user meetings -- `"$Py`" -X utf8 -I `"$AppDir\mcp_server.py`""
 }
 

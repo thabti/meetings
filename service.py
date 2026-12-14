@@ -23,6 +23,7 @@ the jobs and MOVES the unit files into APP_HOME/old-services (nothing is deleted
 """
 import argparse
 import datetime as dt
+import json
 import ntpath
 import os
 import plistlib
@@ -798,10 +799,28 @@ def run_job(name, env_file=None):
 
 # ---------- command line ----------
 def info(ctx):
-    """key=value lines for the installers."""
-    return {"platform": ctx.platform, "app_home": paths.APP_HOME, "app_dir": ctx.app_dir, "notes": paths.NOTES,
-            "logs": paths.LOGS, "config": paths.CONFIG, "port": effective_port(ctx), "python": ctx.python,
-            "units": ctx.unit_dir}
+    """key=value lines for the installers (also what is already there: notes, backups, finished setup)."""
+    out = {"platform": ctx.platform, "app_home": paths.APP_HOME, "app_dir": ctx.app_dir, "notes": paths.NOTES,
+           "logs": paths.LOGS, "config": paths.CONFIG, "port": effective_port(ctx), "python": ctx.python,
+           "units": ctx.unit_dir, "version": paths.app_version()}
+    notes = 0
+    for sub in ("Inbox", "Reviewed"):
+        for _, _, files in os.walk(os.path.join(paths.NOTES, sub)):
+            notes += sum(f.endswith(".md") for f in files)
+    out["notes_count"] = notes
+    try:
+        import backup
+        out["backups"] = backup.DEST
+        out["backup_count"] = len([f for f in os.listdir(backup.DEST) if backup.NAME.match(f)]) if os.path.isdir(backup.DEST) else 0
+    except Exception:
+        out["backups"], out["backup_count"] = "", 0
+    try:
+        with open(paths.CONFIG, encoding="utf-8") as f:
+            cfg = json.load(f)
+        out["setup_done"] = int(bool(cfg.get("setup_done") or cfg.get("me")))
+    except (OSError, ValueError):
+        out["setup_done"] = 0
+    return out
 
 
 def print_status(ctx):

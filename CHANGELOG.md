@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.1 (2026-12-14)
+
+- Installing over an existing Meetings is a clear upgrade: it shows the old and new version, backs up first, keeps
+  the previous version, your settings, port, notes and backups, and opens the dashboard instead of setup. Going back
+  to an older version is allowed and flagged.
+- A fresh install picks the next free port when 8765 is already in use.
+- Anarlog import no longer writes a second copy of a meeting that is already in the notes folder (for example one
+  imported by another install or an earlier version): it is recognised by its Anarlog id and adopted. The record of
+  imported meetings now lives with the notes (Digests/state/anarlog_exported.tsv).
+- `service.py info` crashed when a config file existed (missing import); the installers now read the version, notes,
+  backups and setup state from it.
+
 ## 1.0.0 (2026-12-14)
 
 The first public release.

@@ -64,6 +64,37 @@ jobs:
         run: |
           for i in $(seq 1 30); do curl -fsS http://localhost:8775/api/version && exit 0; sleep 2; done
           echo "dashboard did not start"; exit 1
+      - name: Running the installer again upgrades in place (macOS / Linux)
+        if: runner.os != 'Windows'
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}/meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}/meetings-notes
+          MEETINGS_BACKUP_DIR: ${{ runner.temp }}/meetings-backups
+        shell: bash
+        run: |
+          echo "note" > "$MEETING_NOTES_DIR/Inbox/keep-me.md"
+          sh install.sh --from-here --no-open --port 8775 | tee out.txt
+          grep -q "is installed here: this run upgrades it" out.txt
+          grep -q "Reinstalled Meetings" out.txt
+          test -f "$MEETING_NOTES_DIR/Inbox/keep-me.md"
+          ls "$MEETINGS_HOME/versions" | wc -l | grep -q 2
+          curl -fsS http://localhost:8775/api/version > /dev/null
+      - name: Running the installer again upgrades in place (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}\meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}\meetings-notes
+          MEETINGS_BACKUP_DIR: ${{ runner.temp }}\meetings-backups
+          MEETINGS_PORT: "8775"
+          MEETINGS_FROM_HERE: "1"
+          MEETINGS_NO_OPEN: "1"
+        run: |
+          Set-Content -Path "$env:MEETING_NOTES_DIR\Inbox\keep-me.md" -Value "note"
+          $out = ./install.ps1 *>&1 | Out-String
+          $out
+          if ($out -notmatch 'this run upgrades it') { throw 'upgrade not detected' }
+          if (-not (Test-Path "$env:MEETING_NOTES_DIR\Inbox\keep-me.md")) { throw 'a note was lost' }
       - name: Uninstall without a terminal keeps everything (macOS / Linux)
         if: runner.os != 'Windows'
         env:

@@ -23,7 +23,8 @@ import paths  # noqa: E402
 DB = os.path.expanduser(os.environ.get("ANARLOG_DB", "~/Library/Application Support/anarlog/app.db"))  # macOS only
 OUT = paths.NOTES
 INBOX = os.path.join(OUT, "Inbox")
-STATE = os.path.join(paths.APP_HOME, "exported.tsv")
+STATE = os.path.join(OUT, "Digests", "state", "anarlog_exported.tsv")   # with the notes: shared by every install
+LEGACY_STATE = os.path.join(paths.APP_HOME, "exported.tsv")                # older versions kept it with the app
 SETTLE_MIN = 20          # wait this long after the last edit before exporting (no summary yet)
 SUMMARY_SETTLE_MIN = 2   # once Anarlog has written a summary, export 2 min after it stops changing
 GEMINI_EVERY_MIN = 20    # at most one automatic Google Meet notes check per 20 min
@@ -252,13 +253,39 @@ def render(con, s):
 
 def load_state():
     seen = {}
-    if os.path.exists(STATE):
-        with open(STATE, encoding="utf-8") as f:
-            for line in f:
-                parts = line.rstrip("\n").split("\t")
-                if len(parts) >= 2:
-                    seen.setdefault(parts[0], set()).add(parts[1])
+    for path in (LEGACY_STATE, STATE):
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    parts = line.rstrip("\n").split("\t")
+                    if len(parts) >= 2:
+                        seen.setdefault(parts[0], set()).add(parts[1])
+        except OSError:
+            pass
     return seen
+
+
+def notes_on_disk():
+    """{anarlog_id: (newest mtime, path)} for notes already in the notes folder, whoever wrote them (another install,
+    an earlier version, a restore). Only the front matter is read."""
+    out = {}
+    for sub in ("Inbox", "Reviewed"):
+        for d, _, files in os.walk(os.path.join(OUT, sub)):
+            for f in files:
+                if not f.endswith(".md"):
+                    continue
+                p = os.path.join(d, f)
+                try:
+                    with open(p, encoding="utf-8", errors="replace") as fh:
+                        head = fh.read(2048)
+                    m = re.search(r"^anarlog_id:\s*\"?([^\"\n]+?)\"?\s*$", head, re.M)
+                    if m:
+                        t = os.path.getmtime(p)
+                        if t > out.get(m.group(1), (0, ""))[0]:
+                            out[m.group(1)] = (t, p)
+                except OSError:
+                    continue
+    return out
 
 
 def write_new(path, content):
@@ -287,6 +314,7 @@ def main():
     os.makedirs(os.path.join(OUT, "Reviewed"), exist_ok=True)
     os.makedirs(os.path.dirname(STATE), exist_ok=True)
     seen = load_state()
+    on_disk = notes_on_disk()
     now = dt.datetime.now().astimezone()
 
     con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=10)
@@ -316,6 +344,12 @@ def main():
         h = hashlib.sha256(content.encode()).hexdigest()[:16]
         prev = seen.get(s["id"], set())
         if h in prev:
+            continue
+        have = on_disk.get(s["id"])
+        if not prev and have and have[0] >= last.timestamp():
+            # already in the notes folder and nothing changed since it was written: adopt it, never write a copy
+            with open(STATE, "a", encoding="utf-8") as f:
+                f.write(f"{s['id']}\t{h}\t{os.path.relpath(have[1], OUT)}\t{now.isoformat()}\tadopted\n")
             continue
         stamp = f"{start:%Y-%m-%d %H%M}" if start else "undated"
         name = f"{stamp} - {safe_name(title)}"

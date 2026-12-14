@@ -91,7 +91,10 @@ That's it. No admin rights, no Docker, no database server. The installer:
 3. ⚙️ starts it in the background at login (launchd, systemd or Task Scheduler);
 4. 🌐 opens the setup page in your browser.
 
-Run the same command again to upgrade; it backs up first and keeps the previous version. To install a specific
+**Already installed?** Run the same command again: it sees the existing install and upgrades it in place (1.0.0 →
+1.0.1), backs up your notes first, keeps the previous version, keeps your settings and port, and opens your dashboard
+instead of the setup page. Your notes and backups are never touched. Settings left from an earlier uninstall are
+picked up again, and if port 8765 is taken by something else, a fresh install uses the next free port. To install a specific
 release instead of the latest code: `curl -fsSL …/install.sh | MEETINGS_REF=v1.0.0 sh` (Windows: set
 `$env:MEETINGS_REF = 'v1.0.0'` first).
 
