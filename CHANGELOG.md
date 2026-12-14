@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.3 (2026-12-14)
+
+- Setup → Google → Workspace CLI is a checklist: numbered steps that tick off as they are done (installed, client
+  saved, signed in), the next step highlighted, and buttons that open the exact Google Cloud page (new project, enable
+  all four APIs in one go, consent screen, create OAuth client). Creating and downloading the client is one step.
+- The client JSON can be dropped onto the page instead of chosen with a file picker.
+- Once signed in, the steps fold away behind "Use a different client or account" and a short confirmation shows the
+  signed-in account.
+
 ## 1.0.2 (2026-12-14)
 
 - Chrome recognises Meetings as an installable app again: the 128, 192, 256 and 512 px icons ship with the repo

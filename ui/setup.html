@@ -210,6 +210,35 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
 .inst img { width: 36px; height: 36px; border-radius: 8px; flex: none; }
 .inst div { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.4; }
 .inst div span { display: block; color: var(--muted); font-size: 12.5px; }
+/* Google step: Workspace CLI checklist */
+.gdone { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; padding: 12px 14px; border-radius: 11px; background: var(--ok-bg); color: var(--ok-fg); font-size: 13.5px; }
+.gdone[hidden] { display: none; }
+.gdone b { color: inherit; } .gdone div span { display: block; font-size: 12.5px; opacity: .85; }
+.gtick { width: 22px; height: 22px; border-radius: 50%; background: var(--green); flex: none; position: relative; }
+.gtick::after { content: ''; position: absolute; left: 7px; top: 4px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.gguide > summary { cursor: pointer; font-weight: 550; font-size: 14px; padding: 4px 0; list-style: none; }
+.gguide > summary::-webkit-details-marker { display: none; }
+.gguide > summary::before { content: '›'; display: inline-block; width: 14px; color: var(--muted); transition: transform .15s; }
+.gguide[open] > summary::before { transform: rotate(90deg); }
+.gintro { margin: 2px 0 14px 14px; }
+.gsteps { list-style: none; margin: 0; padding: 0; counter-reset: gs; }
+.gsteps > li { counter-increment: gs; position: relative; padding: 0 0 18px 40px; }
+.gsteps > li::before { content: counter(gs); position: absolute; left: 0; top: -1px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text-2); font-size: 12px; font-weight: 600; display: grid; place-items: center; }
+.gsteps > li::after { content: ''; position: absolute; left: 12px; top: 27px; bottom: 3px; width: 1px; background: var(--line); }
+.gsteps > li:last-child { padding-bottom: 0; } .gsteps > li:last-child::after { display: none; }
+.gsteps > li.done::before { content: '✓'; background: var(--green); border-color: var(--green); color: #fff; }
+.gsteps > li.done .gsh b { color: var(--text-2); }
+.gsteps > li.cur::before { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.gsh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; }
+.gsteps p { margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
+.gsteps .acts { margin-top: 10px; }
+.gsub { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--text-2); } .gsub li { margin: 2px 0; }
+.chip { display: inline-block; padding: 1px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--soft); font-size: 12px; color: var(--text-2); }
+.gmore { margin-top: 8px; } .gmore > summary { cursor: pointer; color: var(--muted); }
+.gdrop { display: flex; flex-direction: column; gap: 3px; margin-top: 10px; padding: 16px; border: 1.5px dashed var(--line); border-radius: 11px; background: var(--soft); text-align: center; font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s; }
+.gdrop:hover, .gdrop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--soft)); }
+#gClientFile:focus-visible + .gdrop { outline: 2px solid var(--accent); outline-offset: 2px; }
+.gdrop .mono { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -366,26 +395,62 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
       </div>
 
       <div role="tabpanel" id="pane-gws" aria-labelledby="tab-gws">
-        <p class="small">Direct access with <b>your own</b> Google OAuth client: fast, and fetching costs no AI. Takes about 10 minutes once.</p>
-        <ol class="howto">
-          <li><b>Install gwscli</b> <span class="pill" id="gwsInst">…</span>
-            <div id="gwsCmds"></div></li>
-          <li><b>Create a Google Cloud project.</b> Open <span class="mono">console.cloud.google.com</span> → project picker → New project (any name, e.g. "Meetings").</li>
-          <li><b>Enable the APIs</b> Gmail, Google Drive, Google Calendar and Google Chat: APIs &amp; Services → Library, search each one, Enable. Or, with the gcloud CLI:
-            <div class="cmd"><pre>gcloud services enable gmail.googleapis.com drive.googleapis.com calendar-json.googleapis.com chat.googleapis.com</pre><button class="btn sm" type="button" data-copy>Copy</button></div></li>
-          <li><b>Create a Desktop OAuth client.</b> APIs &amp; Services → OAuth consent screen: set it up (External, add yourself as a test user). Then Credentials → Create credentials → OAuth client ID → Application type <b>Desktop app</b>.</li>
-          <li><b>Download the JSON</b> of that client (Download JSON on the credentials page).</li>
-          <li><b>Give it to Meetings.</b> Choose the file you just downloaded; it is kept privately in the app folder and handed to gwscli.
-            <div class="acts"><label class="btn sm" for="gClientFile">Choose client JSON…</label>
-              <input type="file" id="gClientFile" accept=".json,application/json" class="vh"></div>
-            <div class="msg" id="gClientMsg" role="status" aria-live="polite"></div>
-            <details class="small"><summary>Or in a terminal</summary>
-              <div class="cmd"><pre>gwscli auth setup --oauth_client_file=~/Downloads/client_secret_XXXX.json</pre><button class="btn sm" type="button" data-copy>Copy</button></div></details></li>
-          <li><b>Sign in.</b> Meetings starts the sign-in; open the Google page it gives you and allow access.
-            <div class="acts"><button class="btn sm primary" type="button" id="gLogin">Sign in with Google</button>
-              <button class="btn sm" type="button" id="gCancel" hidden>Cancel</button></div>
-            <div class="msg info" id="gLoginMsg" role="status" aria-live="polite"></div></li>
-        </ol>
+        <div class="gdone" id="gDone" hidden>
+          <span class="gtick" aria-hidden="true"></span>
+          <div><b>Workspace CLI is connected</b><span id="gDoneWho"></span></div>
+        </div>
+        <details class="gguide" id="gGuide" open>
+          <summary><span id="gGuideSum">Set up the Workspace CLI</span> <span class="muted" id="gGuideTime">· about 10 minutes, once</span></summary>
+          <p class="small muted gintro">Direct, read-only access with <b>your own</b> Google OAuth client. Fast, and fetching costs no AI.</p>
+          <ol class="gsteps">
+            <li data-gs="install">
+              <div class="gsh"><b>Install gwscli</b> <span class="pill" id="gwsInst">…</span></div>
+              <div id="gwsCmds"></div>
+            </li>
+            <li data-gs="project">
+              <div class="gsh"><b>Create a Google Cloud project</b></div>
+              <p>Any name works, for example “Meetings”. If you already have one, select it and skip this.</p>
+              <div class="acts"><a class="btn sm" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">New project <span aria-hidden="true">↗</span></a></div>
+            </li>
+            <li data-gs="apis">
+              <div class="gsh"><b>Enable four APIs</b></div>
+              <p><span class="chip">Gmail</span> <span class="chip">Google Drive</span> <span class="chip">Google Calendar</span> <span class="chip">Google Chat</span></p>
+              <div class="acts"><a class="btn sm" href="https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,drive.googleapis.com,calendar-json.googleapis.com,chat.googleapis.com" target="_blank" rel="noopener noreferrer">Enable all four <span aria-hidden="true">↗</span></a></div>
+              <details class="small gmore"><summary>Or with the gcloud CLI</summary>
+                <div class="cmd"><pre>gcloud services enable gmail.googleapis.com drive.googleapis.com calendar-json.googleapis.com chat.googleapis.com</pre><button class="btn sm" type="button" data-copy>Copy</button></div></details>
+            </li>
+            <li data-gs="client">
+              <div class="gsh"><b>Create a Desktop OAuth client and download it</b></div>
+              <ol class="gsub">
+                <li>Consent screen: audience <b>External</b>, and add yourself as a <b>test user</b>.</li>
+                <li>Create an OAuth client ID with application type <b>Desktop app</b>.</li>
+                <li>Press <b>Download JSON</b> on the client you just made.</li>
+              </ol>
+              <div class="acts">
+                <a class="btn sm" href="https://console.cloud.google.com/apis/credentials/consent" target="_blank" rel="noopener noreferrer">Consent screen <span aria-hidden="true">↗</span></a>
+                <a class="btn sm" href="https://console.cloud.google.com/apis/credentials/oauthclient" target="_blank" rel="noopener noreferrer">Create OAuth client <span aria-hidden="true">↗</span></a>
+              </div>
+            </li>
+            <li data-gs="file">
+              <div class="gsh"><b>Give the file to Meetings</b></div>
+              <input type="file" id="gClientFile" accept=".json,application/json" class="vh">
+              <label class="gdrop" for="gClientFile" id="gDrop">
+                <span><b>Drop <span class="mono">client_secret_….json</span> here</b> or <u>choose the file</u></span>
+                <span class="muted small">Kept privately in the app folder and handed to gwscli.</span>
+              </label>
+              <div class="msg" id="gClientMsg" role="status" aria-live="polite"></div>
+              <details class="small gmore"><summary>Or in a terminal</summary>
+                <div class="cmd"><pre>gwscli auth setup --oauth_client_file=~/Downloads/client_secret_XXXX.json</pre><button class="btn sm" type="button" data-copy>Copy</button></div></details>
+            </li>
+            <li data-gs="signin">
+              <div class="gsh"><b>Sign in</b></div>
+              <p>Meetings opens Google's sign-in; choose your work account and allow access.</p>
+              <div class="acts"><button class="btn sm primary" type="button" id="gLogin">Sign in with Google</button>
+                <button class="btn sm" type="button" id="gCancel" hidden>Cancel</button></div>
+              <div class="msg info" id="gLoginMsg" role="status" aria-live="polite"></div>
+            </li>
+          </ol>
+        </details>
       </div>
 
       <div role="tabpanel" id="pane-conn" aria-labelledby="tab-conn" hidden>
@@ -633,7 +698,24 @@ function googleUI(g) {
   const ok = (gw.signed_in) || Object.values(cn.services || {}).some(Boolean);
   pill('#srcGoogle', ok ? ['Connected', 'ok'] : ['Needs Google', '']);
   $('#gLogin').textContent = gw.signed_in ? 'Sign in again' : 'Sign in with Google';
+  gSteps(gw);
 }
+let gClientSaved = false, gGuideTouched = false;
+// tick off what is known to be done; the first open step is highlighted; signed in = the guide folds away
+function gSteps(gw) {
+  const done = {install: !!gw.installed, project: gw.signed_in || gClientSaved, apis: gw.signed_in || gClientSaved,
+    client: gw.signed_in || gClientSaved, file: gw.signed_in || gClientSaved, signin: !!gw.signed_in};
+  let cur = false;
+  document.querySelectorAll('.gsteps > li[data-gs]').forEach(li => {
+    const d = done[li.dataset.gs]; li.classList.toggle('done', d); li.classList.toggle('cur', !d && !cur); if (!d) cur = true;
+  });
+  $('#gDone').hidden = !gw.signed_in;
+  $('#gDoneWho').textContent = gw.signed_in ? `Signed in${gw.name || gw.account ? ' as ' + (gw.name || gw.account) : ''}${gw.account && gw.name ? ' · ' + gw.account : ''}. Nothing more to do here.` : '';
+  $('#gGuideSum').textContent = gw.signed_in ? 'Use a different client or account' : 'Set up the Workspace CLI';
+  $('#gGuideTime').hidden = !!gw.signed_in;
+  if (!gGuideTouched) $('#gGuide').open = !gw.signed_in;
+}
+$('#gGuide').addEventListener('click', e => { if (e.target.closest('summary')) gGuideTouched = true; });
 async function googlePoll(refresh) {
   clearTimeout(gTimer);
   const r = await api('/api/setup/google' + (refresh ? '?refresh=1' : ''));
@@ -820,14 +902,18 @@ $('#provList').addEventListener('click', e => {
   const s1 = e.target.closest('[data-signin]'); if (s1) return signinPoll(s1.dataset.signin, {action: 'start'});
   const c1 = e.target.closest('[data-sicancel]'); if (c1) return signinPoll(c1.dataset.sicancel, {action: 'cancel'});
 });
-$('#gClientFile').addEventListener('change', async e => {
-  const f = e.target.files[0]; if (!f) return;
+async function gClientSave(f) {
+  if (!f) return;
   msg('#gClientMsg', 'Saving…', 'info');
   const r = await api('/api/setup/google-client', {json: await f.text()});
-  e.target.value = '';
   if (!r.ok) return msg('#gClientMsg', errText(r.data), 'err');
-  msg('#gClientMsg', 'Saved. gwscli will use your client: now press Sign in with Google below.');
-});
+  gClientSaved = true; gSteps(ST?.google?.gwscli || {installed: true});
+  msg('#gClientMsg', `Saved ${f.name}. Now sign in below.`);
+}
+$('#gClientFile').addEventListener('change', e => { gClientSave(e.target.files[0]); e.target.value = ''; });
+['dragenter', 'dragover'].forEach(t => $('#gDrop').addEventListener(t, e => { e.preventDefault(); $('#gDrop').classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => $('#gDrop').addEventListener(t, () => $('#gDrop').classList.remove('over')));
+$('#gDrop').addEventListener('drop', e => { e.preventDefault(); gClientSave(e.dataTransfer.files[0]); });
 $('#provList').addEventListener('click', async e => {
   const box = e.target.closest('[data-prov]'); if (!box) return;
   const p = box.dataset.prov, b = e.target.closest('button'); if (!b) return;
