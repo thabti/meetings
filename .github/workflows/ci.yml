@@ -64,6 +64,11 @@ jobs:
         run: |
           for i in $(seq 1 30); do curl -fsS http://localhost:8775/api/version && exit 0; sleep 2; done
           echo "dashboard did not start"; exit 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: First run end to end (setup page, name, demo, links, finish)
+        run: python -X utf8 -I tools/e2e.py --port 8775
       - name: Running the installer again upgrades in place (macOS / Linux)
         if: runner.os != 'Windows'
         env:
@@ -95,6 +100,47 @@ jobs:
           $out
           if ($out -notmatch 'this run upgrades it') { throw 'upgrade not detected' }
           if (-not (Test-Path "$env:MEETING_NOTES_DIR\Inbox\keep-me.md")) { throw 'a note was lost' }
+      - name: Upgrading to a new version restarts the dashboard with the new code (macOS / Linux)
+        if: runner.os != 'Windows'
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}/meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}/meetings-notes
+          MEETINGS_BACKUP_DIR: ${{ runner.temp }}/meetings-backups
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/next" && cp -R . "$RUNNER_TEMP/next/app" && echo 9.9.9 > "$RUNNER_TEMP/next/app/VERSION"
+          sh "$RUNNER_TEMP/next/app/install.sh" --from-here --no-open --port 8775 | tee out.txt
+          grep -q "Upgraded: Meetings" out.txt
+          python -X utf8 -I tools/e2e.py --port 8775 --expect-version 9.9.9
+          test -f "$MEETING_NOTES_DIR/Inbox/keep-me.md"
+      - name: Upgrading to a new version restarts the dashboard with the new code (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}\meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}\meetings-notes
+          MEETINGS_BACKUP_DIR: ${{ runner.temp }}\meetings-backups
+          MEETINGS_PORT: "8775"
+          MEETINGS_FROM_HERE: "1"
+          MEETINGS_NO_OPEN: "1"
+        run: |
+          $next = Join-Path $env:RUNNER_TEMP 'next-app'
+          Copy-Item -Recurse -Path . -Destination $next
+          Set-Content -Path (Join-Path $next 'VERSION') -Value '9.9.9'
+          $out = & (Join-Path $next 'install.ps1') *>&1 | Out-String
+          $out
+          if ($out -notmatch 'Upgraded: Meetings') { throw 'the upgrade was not reported' }
+          python -X utf8 -I tools/e2e.py --port 8775 --expect-version 9.9.9
+          if ($LASTEXITCODE -ne 0) { throw 'the new version is not the one running' }
+          if (-not (Test-Path "$env:MEETING_NOTES_DIR\Inbox\keep-me.md")) { throw 'a note was lost' }
+      - name: Windows Task Scheduler has the jobs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($t in 'Meetings Dashboard', 'Meetings Sync', 'Meetings Prep') {
+            schtasks /Query /TN $t /FO LIST
+            if ($LASTEXITCODE -ne 0) { throw "task '$t' is not registered" }
+          }
       - name: Uninstall without a terminal keeps everything (macOS / Linux)
         if: runner.os != 'Windows'
         env:

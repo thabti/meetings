@@ -1813,8 +1813,8 @@ class H(BaseHTTPRequestHandler):
                     return self.send(404, str(ex), "text/plain")
                 self.send(200, json.dumps(r, ensure_ascii=False), "application/json")
             elif path == "/api/version":
-                self.send(200, json.dumps({"version": data_key(), "refresh": REFRESH, "online": NET["online"],
-                                           "queued": len(QUEUE)}), "application/json")
+                self.send(200, json.dumps({"version": data_key(), "app": paths.app_version(), "refresh": REFRESH,
+                                           "online": NET["online"], "queued": len(QUEUE)}), "application/json")
             elif path == "/sw.js":  # service worker: offline page shell + cached meeting details
                 p = os.path.join(HERE, "ui", "sw.js")
                 st = os.stat(p)
@@ -1964,6 +1964,10 @@ class H(BaseHTTPRequestHandler):
         try:
             n = min(int(self.headers.get("Content-Length") or 0), 60000)
             body = json.loads(self.rfile.read(n) or b"{}")
+            if path == "/api/shutdown":   # the installer / `meetings restart`: stop, so the new code can start
+                self.send(200, json.dumps({"ok": True}), "application/json")
+                threading.Timer(0.3, lambda: os._exit(0)).start()
+                return
             if path.startswith("/api/setup/"):
                 import setup_api
                 code, obj = setup_api.post(path, body)

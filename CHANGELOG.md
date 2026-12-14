@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.4 (2026-12-14)
+
+- Upgrades really run the new code: the installer stops the running dashboard (a new local-only `/api/shutdown`),
+  waits for its port, then starts the new version. Before, on Windows (and without a service manager) the old
+  server could keep the port until the next login. On Windows the task launcher now also ends the server it started.
+- `/api/version` reports the app version.
+- CI checks every install end to end on macOS, Linux and Windows: setup page, name, demo meetings, connected
+  meetings, finishing setup, an upgrade to a new version that is then the one running, and (Windows) the Task
+  Scheduler jobs (`tools/e2e.py`).
+
 ## 1.0.3 (2026-12-14)
 
 - Setup → Google → Workspace CLI is a checklist: numbered steps that tick off as they are done (installed, client

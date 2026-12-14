@@ -428,6 +428,24 @@ def dashboard_up(port, timeout=2):
         return False
 
 
+def stop_dashboard(port, seconds=20):
+    """Ask a running dashboard on this computer to stop, and wait until its port is free. True when it's free."""
+    import time
+    if not dashboard_up(port):
+        return True
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/shutdown", data=b"{}", method="POST",
+                                     headers={"X-Meetings": "1", "Content-Type": "application/json"})
+        urllib.request.urlopen(req, timeout=5).close()
+    except OSError:
+        pass   # an older version without /api/shutdown, or not ours: the service manager's restart has to do
+    for _ in range(int(seconds * 2)):
+        if not dashboard_up(port, timeout=1):
+            return True
+        time.sleep(0.5)
+    return False
+
+
 def wait_for_dashboard(port, seconds):
     import time
     for _ in range(int(seconds)):
@@ -665,8 +683,10 @@ class Windows:
                         rc = c.run(schtasks_create(j, self.pythonw, c.app_dir, schedule="MINUTE"))[0]
                 if rc:
                     c.failed = True
-                else:
-                    c.run(["schtasks", "/End", "/TN", label(j, "windows")], quiet=True)  # new code after an upgrade
+                else:   # new code after an upgrade: end the task, stop its server, start again
+                    c.run(["schtasks", "/End", "/TN", label(j, "windows")], quiet=True)
+                    if not c.dry:
+                        stop_dashboard(effective_port(c))
                     c.run(["schtasks", "/Run", "/TN", label(j, "windows")])
             else:
                 c.run(schtasks_create(j, self.pythonw, c.app_dir))
@@ -697,6 +717,8 @@ class Windows:
 
     def restart(self):
         self.ctx.run(["schtasks", "/End", "/TN", label(DASH, "windows")], quiet=True)
+        if not self.ctx.dry:
+            stop_dashboard(effective_port(self.ctx))
         self.ctx.run(["schtasks", "/Run", "/TN", label(DASH, "windows")])
 
     def uninstall(self):
@@ -717,8 +739,13 @@ def start_detached(ctx):
     """Start the dashboard now as a plain background process (no service manager: CI runners, WSL, containers)."""
     port = effective_port(ctx)
     if dashboard_up(port):
-        print(f"  The dashboard is already running on port {port}.")
-        return
+        if ctx.dry:
+            print(f"  [dry-run] would restart the dashboard on port {port} (new code)")
+            return
+        if not stop_dashboard(port):
+            print(f"  The dashboard on port {port} did not stop; restart it yourself to use the new version.")
+            return
+        print(f"  Restarting the dashboard on port {port} with this version.")
     cmd = command(DASH, ctx.python, ctx.app_dir, ctx.platform)
     if ctx.platform == "windows":
         cmd[0] = win_python_console(cmd[0])
@@ -790,6 +817,9 @@ def run_job(name, env_file=None):
     cmd = command(job, win_python_console(sys.executable) if paths.PLATFORM == "windows" else sys.executable, HERE,
                   paths.PLATFORM)
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    if paths.PLATFORM == "windows":
+        import compat
+        compat.tie_children_to_me()   # ending the task ends the server too
     with open(log_path(job, logs, paths.PLATFORM), "a", encoding="utf-8") as log:
         log.write(f"--- {dt.datetime.now():%F %T} start\n")
         log.flush()
