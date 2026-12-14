@@ -1468,6 +1468,7 @@ def _build_data():
     decs = _newest_json("decisions")
     ticks, done_at = action_history()
     return {"version": version(), "today": str(dt.date.today()), "me": __import__("config").ME,
+            "anarlog": sys.platform == "darwin" and os.path.exists(ANARLOG_DB),   # Record & join
             "people": _people_registry(meetings, events, decs, latest),
             "meetings": meetings, "days": days,
             "events": events, "calendar_info": cal_info,
@@ -2031,6 +2032,16 @@ class H(BaseHTTPRequestHandler):
                 if sys.platform != "darwin" or os.environ.get("K_SERVICE"):
                     return self.send(501, "not here", "text/plain")
                 compat.open_path(p, bool(body.get("reveal")))
+                self.send(200, json.dumps({"ok": True}), "application/json")
+            elif path == "/api/record-join":  # Record & join: Anarlog first (it records the call), then the call
+                url = str(body.get("url") or "")
+                if not re.match(r"https://[^\s]+$", url) or len(url) > 4000:
+                    return self.send(400, "bad url", "text/plain")
+                if sys.platform != "darwin" or not os.path.exists(ANARLOG_DB):
+                    return self.send(501, "Anarlog is not installed on this Mac", "text/plain")
+                if not compat.open_app("Anarlog"):
+                    return self.send(500, "could not open Anarlog", "text/plain")
+                threading.Timer(1.5, compat.open_url, args=(url,)).start()   # give Anarlog a moment to come up
                 self.send(200, json.dumps({"ok": True}), "application/json")
             elif path == "/api/open-url":  # quick view: open a link in the default browser (this Mac only)
                 url = str(body.get("url") or "")

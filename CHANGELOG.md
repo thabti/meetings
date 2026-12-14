@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.7 (2026-12-14)
+
+- Join a meeting in one click: a Join button with the service's logo and name (Zoom, Google Meet, Teams, Webex, Slack
+  huddles, Jitsi, Whereby, Chime, GoTo), green from 10 minutes before the start, with "Starts in 4 min" / "Started
+  3 min ago". Links are found in the event's link, location or description, including wrapped links (e.g. Clari).
+- The ▾ menu: open in the Zoom or Teams app, join in the browser, copy the link, the meeting ID or the passcode, and
+  join by phone when the invite has a dial-in number. Press J on a meeting to join it.
+- Record & join (macOS with Anarlog): opens Anarlog so it records the call, then joins.
+- Home shows a small Join button on meetings that are starting or under way. The raw meeting URL no longer clutters
+  the ⋯ menu.
+
 ## 1.0.6 (2026-12-14)
 
 - Google sign-in (setup and Settings → Sign in again) asks only for read-only access to the services Meetings uses

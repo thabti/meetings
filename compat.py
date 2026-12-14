@@ -172,6 +172,13 @@ def open_path(path, reveal=False):
     return bool(shutil.which("xdg-open")) and _detached(["xdg-open", target])
 
 
+def open_app(name):
+    """Open (or bring forward) an installed app by name. macOS only; False elsewhere."""
+    if paths.PLATFORM != "mac":
+        return False
+    return _detached(["/usr/bin/open", "-a", name])
+
+
 def open_url(url):
     """The default browser (the page itself can't: popup blockers)."""
     if paths.PLATFORM == "mac":

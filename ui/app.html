@@ -231,6 +231,23 @@ body:has(.ppitem .psq:hover) #pinTip footer::after { content: "Click the square 
 h1 { font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 .meta { color: var(--muted); margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .people { color: var(--text-2); margin-top: 6px; }
+.joinc { display: inline-flex; align-items: stretch; border-radius: 9px; border: 1px solid var(--line); background: var(--surface); position: relative; }
+.joinb { display: inline-flex; align-items: center; gap: 7px; padding: 0 12px; height: 32px; color: var(--text); text-decoration: none; font-weight: 550; font-size: 13px; border-radius: 8px 0 0 8px; white-space: nowrap; }
+.joinb svg { flex: none; } .joinb:hover { background: var(--soft); }
+.joinc.hot { border-color: #1a7f4b; background: #1f9d55; box-shadow: 0 6px 18px -8px rgba(31,157,85,.55); }
+.joinc.hot .joinb { color: #fff; } .joinc.hot .joinb:hover { background: #1a8a4a; }
+.joinc.hot .joinb svg { background: #fff; border-radius: 4px; padding: 2px; width: 20px; height: 20px; box-sizing: border-box; }
+.joinc.compact .joinb { height: 26px; padding: 0 9px; font-size: 12px; border-radius: 7px; } .joinc.compact { border-radius: 8px; }
+.joinm { position: static; } .joinm > summary { list-style: none; cursor: pointer; display: grid; place-items: center; width: 30px; height: 32px; border-left: 1px solid var(--line); color: var(--text-2); border-radius: 0 8px 8px 0; }
+.joinm > summary::-webkit-details-marker { display: none; } .joinm > summary:hover { background: var(--soft); color: var(--text); }
+.joinc.hot .joinm > summary { border-left-color: rgba(255,255,255,.35); color: #fff; } .joinc.hot .joinm > summary:hover { background: #1a8a4a; }
+.joinm .menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 250px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; box-shadow: 0 18px 40px -14px rgba(40,30,10,.3); padding: 5px; display: grid; }
+.joinm .menu a, .joinm .menu button { display: block; text-align: left; background: none; border: 0; padding: 8px 10px; border-radius: 7px; font: inherit; font-size: 13.5px; color: var(--text); text-decoration: none; cursor: pointer; }
+.joinm .menu a:hover, .joinm .menu button:hover { background: var(--soft); }
+.joinm .menu small { display: block; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+.joinm .rdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; margin-right: 7px; box-shadow: 0 0 0 3px rgba(229,72,77,.18); }
+.joinwhen { align-self: center; font-size: 12.5px; color: var(--muted); white-space: nowrap; } .joinwhen.live { color: #1a7f4b; font-weight: 550; }
+.agr .joinc { align-self: flex-start; margin-top: 5px; width: auto; }
 .join { display: inline-flex; align-items: center; background: var(--ink); color: #fff; text-decoration: none; font-weight: 550; font-size: 12px; padding: 3px 10px; border-radius: 6px; }
 .join:hover { background: #34312b; }
 .mtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 18px 0 0; max-width: 1180px; overflow-x: auto; position: sticky; top: calc(var(--tbh, 0px) - var(--padt, 28px)); background: var(--bg); z-index: 3; }
@@ -2199,7 +2216,7 @@ function viewNotePage(m, panel) {
     <div class="meta"><span>${esc(fmt(pd(m.date), {weekday:'short', month:'short', day:'numeric'}))}${m.start ? ' · ' + esc(range(m)) : ''}${m.duration ? ` · ${esc(m.duration)} min` : ''}</span>
       ${m.adhoc ? '<span class="adh" title="Not on your calendar: joined from a link or a call. Included everywhere like any other meeting.">Ad hoc</span>' : ''}
       ${meetingProjectChips('note', m.id, projects)}${linkBtn('note', m)}${attendees(m.people)}</div></div>
-    <div class="meetingActions">${upcoming ? `<a class="join" href="${esc(ev.link)}" target="_blank" rel="noopener">Join</a>` : copy}${meetingMenu(more)}</div></div>
+    <div class="meetingActions">${upcoming && joinControl(ev) ? joinControl(ev) : copy}${meetingMenu(more)}</div></div>
     ${m.merged ? '' : tldrBlock(m, true)}
     ${linkedBlock('note', m)}
     ${panel || !chatSide(MEET_MIN) ? inlineAsk('m:' + m.id) : ''}
@@ -2360,6 +2377,96 @@ function meetingTabs(m, srcs, cur, rows, open) {
 }
 
 
+/* ---------- joining a call: the service, the best link, the app link, meeting ID and passcode ---------- */
+/* logos: the gilbarbara/logos collection (CC0) and Simple Icons (CC0); trademarks of their owners, shown to identify the service */
+const JOIN_LOGO = {"zoom": "<svg width=\"16\" height=\"16\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><defs><linearGradient id=\"jzoomSVGElB4fdaE\" x1=\"23.666%\" x2=\"76.334%\" y1=\"95.612%\" y2=\"4.388%\"><stop offset=\"0%\" stop-color=\"#0845bf\"/><stop offset=\"19.11%\" stop-color=\"#0950de\"/><stop offset=\"38.23%\" stop-color=\"#0b59f6\"/><stop offset=\"50%\" stop-color=\"#0b5cff\"/><stop offset=\"67.32%\" stop-color=\"#0e5efe\"/><stop offset=\"77.74%\" stop-color=\"#1665fc\"/><stop offset=\"86.33%\" stop-color=\"#246ff9\"/><stop offset=\"93.88%\" stop-color=\"#387ff4\"/><stop offset=\"100%\" stop-color=\"#4f90ee\"/></linearGradient></defs><path fill=\"url(#jzoomSVGElB4fdaE)\" d=\"M256 128c0 13.568-1.024 27.136-3.328 40.192c-6.912 43.264-41.216 77.568-84.48 84.48C155.136 254.976 141.568 256 128 256s-27.136-1.024-40.192-3.328c-43.264-6.912-77.568-41.216-84.48-84.48C1.024 155.136 0 141.568 0 128s1.024-27.136 3.328-40.192c6.912-43.264 41.216-77.568 84.48-84.48C100.864 1.024 114.432 0 128 0s27.136 1.024 40.192 3.328c43.264 6.912 77.568 41.216 84.48 84.48C254.976 100.864 256 114.432 256 128\"/><path fill=\"#fff\" d=\"M204.032 207.872H75.008c-8.448 0-16.64-4.608-20.48-12.032c-4.608-8.704-2.816-19.2 4.096-26.112l89.856-89.856H83.968c-17.664 0-32-14.336-32-32h118.784c8.448 0 16.64 4.608 20.48 12.032c4.608 8.704 2.816 19.2-4.096 26.112l-89.6 90.112h74.496c17.664 0 32 14.08 32 31.744\"/></svg>", "meet": "<svg width=\"16\" height=\"16\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 201\"><defs><linearGradient id=\"jmeetSVGn7MQdcpE\" x1=\"128.8\" x2=\"227.2\" y1=\"104.44\" y2=\"104.44\" gradientUnits=\"userSpaceOnUse\"><stop stop-color=\"#f6a100\"/><stop offset=\"1\" stop-color=\"#ffbe00\"/></linearGradient><linearGradient id=\"jmeetSVGg7gAEeAi\" x1=\"136.22\" x2=\"78.5\" y1=\"91.32\" y2=\"91.19\" gradientUnits=\"userSpaceOnUse\"><stop offset=\".15\" stop-color=\"#ffb5e8\"/><stop offset=\"1\" stop-color=\"#ffdbf5\" stop-opacity=\"0\"/></linearGradient><radialGradient id=\"jmeetSVGYttsNcac\" cx=\"0\" cy=\"0\" r=\"1\" gradientTransform=\"matrix(-159.725 0 0 -135.852 160.325 96)\" gradientUnits=\"userSpaceOnUse\"><stop offset=\".15\" stop-color=\"#ffe921\"/><stop offset=\"1\" stop-color=\"#fec700\"/></radialGradient><filter id=\"jmeetSVG5vOj3Sef\" x=\"45.91\" y=\"8\" color-interpolation-filters=\"sRGB\" filterUnits=\"userSpaceOnUse\"><feFlood flood-opacity=\"0\" result=\"BackgroundImageFix\"/><feBlend in=\"SourceGraphic\" in2=\"BackgroundImageFix\" result=\"shape\"/><feGaussianBlur result=\"effect1_foregroundBlur_37584_9338\" stdDeviation=\"14\"/></filter></defs><g transform=\"translate(-11.636 -39.273)scale(1.45454)\"><path fill=\"url(#jmeetSVGn7MQdcpE)\" d=\"M110.015 108.88c-6.829-4.718-6.921-14.778-.179-19.62L165 49.643c7.94-5.701 19-.038 19 9.737v77.755c0 9.675-10.861 15.359-18.821 9.859z\"/><path fill=\"url(#jmeetSVGYttsNcac)\" d=\"M8 71c0-24.3 19.7-44 44-44h64c11.046 0 20 8.954 20 20v98c0 11.046-8.954 20-20 20H28c-11.046 0-20-8.954-20-20z\"/><g filter=\"url(#jmeetSVG5vOj3Sef)\" mask=\"url(#jmeetSVGUq8hDd0H)\"><path fill=\"url(#jmeetSVGg7gAEeAi)\" d=\"m73.906 99.198l110-63.198v124z\"/></g><circle cx=\"38\" cy=\"135\" r=\"14\" fill=\"#fff\"/></g><mask id=\"jmeetSVGUq8hDd0H\" x=\"8\" y=\"27\" maskUnits=\"userSpaceOnUse\" style=\"mask-type:luminance\"><path fill=\"#fff\" d=\"M8 71c0-24.3 19.7-44 44-44h64c11.046 0 20 8.954 20 20v98c0 11.046-8.954 20-20 20H28c-11.046 0-20-8.954-20-20z\"/></mask></svg>", "teams": "<svg width=\"16\" height=\"16\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 239\"><defs><linearGradient id=\"jteamsSVGCo9xpmZW\" x1=\"17.372%\" x2=\"82.628%\" y1=\"-6.51%\" y2=\"106.51%\"><stop offset=\"0%\" stop-color=\"#5a62c3\"/><stop offset=\"50%\" stop-color=\"#4d55bd\"/><stop offset=\"100%\" stop-color=\"#3940ab\"/></linearGradient><path id=\"jteamsSVGhJCUgeMn\" d=\"M136.93 64.476v12.8a32.7 32.7 0 0 1-5.953-.952a38.7 38.7 0 0 1-26.79-22.742h21.848c6.008.022 10.872 4.887 10.895 10.894\"/></defs><path fill=\"#5059c9\" d=\"M178.563 89.302h66.125c6.248 0 11.312 5.065 11.312 11.312v60.231c0 22.96-18.613 41.574-41.573 41.574h-.197c-22.96.003-41.576-18.607-41.579-41.568V95.215a5.91 5.91 0 0 1 5.912-5.913\"/><circle cx=\"223.256\" cy=\"50.605\" r=\"26.791\" fill=\"#5059c9\"/><circle cx=\"139.907\" cy=\"38.698\" r=\"38.698\" fill=\"#7b83eb\"/><path fill=\"#7b83eb\" d=\"M191.506 89.302H82.355c-6.173.153-11.056 5.276-10.913 11.449v68.697c-.862 37.044 28.445 67.785 65.488 68.692c37.043-.907 66.35-31.648 65.489-68.692v-68.697c.143-6.173-4.74-11.296-10.913-11.449\"/><path d=\"M142.884 89.302v96.268a10.96 10.96 0 0 1-6.787 10.062c-1.3.55-2.697.833-4.108.833H76.68c-.774-1.965-1.488-3.93-2.084-5.953a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z\" opacity=\".1\"/><path d=\"M136.93 89.302v102.222c0 1.411-.283 2.808-.833 4.108a10.96 10.96 0 0 1-10.062 6.787H79.48c-1.012-1.965-1.965-3.93-2.798-5.954a59 59 0 0 1-2.084-5.953a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z\" opacity=\".2\"/><path d=\"M136.93 89.302v90.315c-.045 5.998-4.896 10.85-10.895 10.895H74.597a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z\" opacity=\".2\"/><path d=\"M130.977 89.302v90.315c-.046 5.998-4.897 10.85-10.895 10.895H74.597a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z\" opacity=\".2\"/><path d=\"M142.884 58.523v18.753c-1.012.06-1.965.12-2.977.12s-1.965-.06-2.977-.12a32.7 32.7 0 0 1-5.953-.952a38.7 38.7 0 0 1-26.791-22.742a33 33 0 0 1-1.905-5.954h29.708c6.007.023 10.872 4.887 10.895 10.895\" opacity=\".1\"/><use href=\"#SVGhJCUgeMn\" opacity=\".2\"/><use href=\"#SVGhJCUgeMn\" opacity=\".2\"/><path d=\"M130.977 64.476v11.848a38.7 38.7 0 0 1-26.791-22.743h15.896c6.008.023 10.872 4.888 10.895 10.895\" opacity=\".2\"/><path fill=\"url(#jteamsSVGCo9xpmZW)\" d=\"M10.913 53.581h109.15c6.028 0 10.914 4.886 10.914 10.913v109.151c0 6.027-4.886 10.913-10.913 10.913H10.913C4.886 184.558 0 179.672 0 173.645V64.495C0 58.466 4.886 53.58 10.913 53.58\"/><path fill=\"#fff\" d=\"M94.208 95.125h-21.82v59.416H58.487V95.125H36.769V83.599h57.439z\"/></svg>", "slack": "<svg width=\"16\" height=\"16\" aria-hidden=\"true\" focusable=\"false\" xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 256 256\"><path fill=\"#e01e5a\" d=\"M53.841 161.32c0 14.832-11.987 26.82-26.819 26.82S.203 176.152.203 161.32c0-14.831 11.987-26.818 26.82-26.818H53.84zm13.41 0c0-14.831 11.987-26.818 26.819-26.818s26.819 11.987 26.819 26.819v67.047c0 14.832-11.987 26.82-26.82 26.82c-14.83 0-26.818-11.988-26.818-26.82z\"/><path fill=\"#36c5f0\" d=\"M94.07 53.638c-14.832 0-26.82-11.987-26.82-26.819S79.239 0 94.07 0s26.819 11.987 26.819 26.819v26.82zm0 13.613c14.832 0 26.819 11.987 26.819 26.819s-11.987 26.819-26.82 26.819H26.82C11.987 120.889 0 108.902 0 94.069c0-14.83 11.987-26.818 26.819-26.818z\"/><path fill=\"#2eb67d\" d=\"M201.55 94.07c0-14.832 11.987-26.82 26.818-26.82s26.82 11.988 26.82 26.82s-11.988 26.819-26.82 26.819H201.55zm-13.41 0c0 14.832-11.988 26.819-26.82 26.819c-14.831 0-26.818-11.987-26.818-26.82V26.82C134.502 11.987 146.489 0 161.32 0s26.819 11.987 26.819 26.819z\"/><path fill=\"#ecb22e\" d=\"M161.32 201.55c14.832 0 26.82 11.987 26.82 26.818s-11.988 26.82-26.82 26.82c-14.831 0-26.818-11.988-26.818-26.82V201.55zm0-13.41c-14.831 0-26.818-11.988-26.818-26.82c0-14.831 11.987-26.818 26.819-26.818h67.25c14.832 0 26.82 11.987 26.82 26.819s-11.988 26.819-26.82 26.819z\"/></svg>", "webex": "<svg width=\"16\" height=\"16\" aria-hidden=\"true\" focusable=\"false\" fill=\"#00A0D1\" role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M21.78 7.376c.512 1.181.032 2.644-1.11 3.106-2.157.888-3-1.295-3-1.295-.236-.55-.727-1.496-1.335-1.496-.204 0-.503 0-.94.844-.229.443-.434 1.185-.616 1.84l-.09.32c-.373-1.587-.821-3.454-1.536-4.816-.195-.38-.42-.74-.673-1.08a5.135 5.135 0 0 1 1.743-1.337 4.891 4.891 0 0 1 2.112-.463c1.045 0 2.765.338 4.227 2.227.167.206.317.424.448.654.278.441.52.904.726 1.383l.043.113zM.02 8.4C-.15 7.105.8 5.845 1.953 5.755c1.794-.157 2.36 1.385 2.455 1.89l.022.137c.07.44.29 1.838.48 2.744.078.4.244 1.013.353 1.416l.006.022.026.092c.11.4.232.799.362 1.193.185.548.399 1.085.641 1.61.47.955.93 1.45 1.367 1.45.203 0 .512 0 .96-.878.283-.59.512-1.208.684-1.845.373 1.598.811 3.128 1.495 4.456.205.406.444.794.715 1.16a5.124 5.124 0 0 1-1.742 1.338 4.88 4.88 0 0 1-2.112.461c-1.548 0-3.727-.698-5.339-4.005a22.407 22.407 0 0 1-1.078-2.824 26.848 26.848 0 0 1-.693-2.656 48.56 48.56 0 0 1-.215-1.114C.191 9.603.074 8.872.02 8.4zm22.047-2.645-.202-.022h-.052c.222.392.421.797.597 1.215l.053.113c.322.76.346 1.614.068 2.391a3.079 3.079 0 0 1-1.552 1.749 2.93 2.93 0 0 1-1.228.28 3.115 3.115 0 0 1-.854-.135c-.299 1.182-.768 2.634-1.195 3.511-.427.877-.93 1.451-1.378 1.451-.192 0-.501 0-.95-.877a10.746 10.746 0 0 1-.683-1.845 38.722 38.722 0 0 1-.396-1.575 12.67 12.67 0 0 1-.136-.598l-.002-.01c-.406-1.778-.865-3.645-1.655-5.142A8.263 8.263 0 0 0 11.52 4.8a5.136 5.136 0 0 0-1.748-1.34A4.892 4.892 0 0 0 7.654 3c-1.036 0-2.754.338-4.217 2.228.466.223.867.562 1.164.984.305.433.499.933.565 1.458.076.563.256 1.654.47 2.688l.001.007c.021.11.042.221.073.342.126-.34.25-.642.38-.955l.112-.271.128-.293c.235-.55.726-1.496 1.324-1.496.213 0 .513 0 .95.844.296.606.532 1.239.706 1.89.138.507.276 1.047.394 1.587.04.148.07.296.101.444l.006.028c.427 1.879.875 3.69 1.644 5.187.159.317.34.622.545.911.15.215.31.422.48.62 1.27 1.45 2.733 1.8 3.843 1.8 1.548 0 3.738-.698 5.35-4.006.822-1.7 1.515-4.208 1.772-5.48.256-1.27.449-2.419.534-3.115.04-.307.023-.618-.051-.918-.075-.299-.205-.579-.382-.825a2.247 2.247 0 0 0-.653-.607 2.143 2.143 0 0 0-.826-.296z\"/></svg>", "jitsi": "<svg width=\"16\" height=\"16\" aria-hidden=\"true\" focusable=\"false\" fill=\"#1D76BA\" role=\"img\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M19.6711 8.6222a2.31 2.31 0 0 0-.8952-.9978c-.4642-.2943-1.044-.3567-1.4482-.3567q-.2042 0-.4075.0211h-.01a3 3 0 0 1 .0335-.1862c.0202-.1028.0432-.2194.0562-.3408.0538-.5208-.1315-1.2216-.4728-1.7847-.0542-.0897-.0523-.1205-.0523-.1205a.4.4 0 0 1 .0595-.0696l.0312-.0326c.8069-.864 1.0507-1.814.7238-2.8291C16.6697 0 16.5036 0 16.3821 0a.192.192 0 0 0-.144.0629.224.224 0 0 0-.0484.1771c.0628.6384-.0812 1.5523-.1772 1.9003-.1176.4378-.528 1.0906-1.824 1.7112a3 3 0 0 1-.2784.1023c-.4228.1416-1.1294.3782-1.522.9187-.2962.347-.3678.6945-.496 1.322-.1141.5577-.2063 1.2369-.0258 2.0475a6 6 0 0 0 .0514.2074c.011.0428.0206.0797.0278.1118l.0154-.0033-.016.0043c.012.048.0045.0596-.0128.0716a1.3 1.3 0 0 1-.192.059c-.192.0307-.384.0648-.5674.1008-.5837.1003-2.3482.4046-3.1608 1.6982-.5016.7978-.5726 1.8398-.2122 3.1008.374 1.248 1.116 2.1058 1.6239 2.2805l.0081.0028q.0547.0246.1056.0418c0 .035-.0033.0778-.0076.1258a2 2 0 0 0-.0101.069c-.0557.4071-.2477.8459-.4435.8574-.1032-.0202-.5122-.252-.8016-.4421a31 31 0 0 1-.264-.1738c-.8079-.5347-1.2533-.8289-1.934-.9048a.7.7 0 0 0-.07-.0038c-.72 0-2.016 1.2125-2.0434 3.6288-.014 1.2106.1128 2.317.3778 3.289.189.697.3907 1.094.4492 1.2L5.0234 24l.1066-.48c.5616-2.544 1.2547-3.157 2.4081-3.8904.8453.792 1.9556 1.2096 3.2199 1.2096 1.0656 0 2.1806-.3096 3.1387-.8722.9413-.552 1.668-1.296 2.112-2.1556.0739.048.1632.1104.2222.1516.2112.1478.2559.179.3312.179h.0068c.0825-.0033.8611-.2644 1.6584-1.2384.4632-.5658.8453-1.2657 1.1352-2.0812.359-1.008.576-2.1984.65-3.5372.0815-1.124-.0327-2.0193-.3395-2.6606zm-2.9866-6.4708c.067.27.0756.551.0255.8246-.0749.5318-.3005 1.008-.6855 1.4424a8.21 8.21 0 0 0 .66-2.267m-.5568 3.301c.1173.1773.2068.3715.2655.576.065.268.0534.549-.0336.8106-.1378.3279-.3226.4935-.5496.4935h-.0303a.6.6 0 0 1-.2256-.0826c-.2918-.1709-.4497-.624-.336-.9561a.5.5 0 0 0 .0135-.0303c.0187-.048.072-.1401.2198-.2827.2112-.1867.5199-.4224.6754-.528zm-3.3792-.0903.003-.0053V5.352c.0623-.1536.492-.4022.777-.5669a6 6 0 0 1 .1067-.0619 4.1 4.1 0 0 1 .384-.1771c.469-.1997 1.2-.5107 1.8018-1.09-.1746.6124-.5952 1.644-1.2864 2.2684-.1536.1387-.4636.2616-.8232.4037-.3873.1526-.8529.336-1.3046.613.035-.3534.144-.9697.3394-1.3791zm-.3 1.9958c.2324-.192.6576-.4521 2.051-.912a6 6 0 0 1 .0313.1541c.0086.0418.0177.0893.0283.1411.0912.4503.192.9561 1.1294 1.237-.0873.192-.2668.5165-.3292.5783l-.0207.0178-.0144.0236c-.1824.2928-1.1683.9316-1.6099.9316a.33.33 0 0 1-.0566-.0042c-.266-.0514-.8765-.5938-1.056-.9946-.3471-.7868-.276-1.0704-.1556-1.1707zM8.9767 14.579c-.5107-.7598-.8976-2.0875-.6442-3.155v-.0048c.1224-.5808.528-.9226.6956-1.0426l.024-.0178c.2486-.2169.7574-.4458 1.4332-.646.096-.025.1488-.036.1512-.036.1243-.026.2602-.0572.3922-.0874a6.8 6.8 0 0 1 .7584-.1482 2.2 2.2 0 0 0 .189-.0308 1.45 1.45 0 0 1 .2526-.0326.324.324 0 0 1 .192.0508c.2506.2976.864.8852 1.2662.9198h.0255c.4579-.0246 1.1755-.4714 2.1336-1.3292.1627-.144.3139-.2698.4622-.3796l.0183-.014a3.52 3.52 0 0 1 .8553-.4776c-.1003.3284-.18.8894.144 1.68.1685.409.492 1.3306.7603 2.233.4618 1.5542.3975 1.8278.3884 1.8532a.53.53 0 0 1-.062.1498.37.37 0 0 1-.1032-.0364c-.2328-.1076-.494-.2996-.7992-.5252-.5664-.4152-1.2705-.9316-2.3011-1.3344-.757-.2952-1.5096-.4454-2.2358-.4454a4.67 4.67 0 0 0-.8967.0854c-1.6233.3202-2.4792 1.0358-2.9385 1.4208l-.0034.0029a.188.188 0 0 0-.059.2088.185.185 0 0 0 .1766.1215c.0418 0 .0826-.0116.2174-.0504a9.04 9.04 0 0 1 1.488-.3101q.271-.0316.5439-.0322c.7858 0 1.5086.24 2.2738.7599.1752.1464.2822.2433.347.3072l-.0662.0172-.4642.131c-1.1491.325-2.8863.816-3.7085.816a1.4 1.4 0 0 1-.1886-.011c-.2132-.0312-.4733-.254-.7148-.61zm-3.3893 5.8296a4.09 4.09 0 0 0-.7013 1.415c-.1545-.7406-.336-1.9588-.2328-2.9072.215-1.9652 1.1885-2.6232 1.333-2.6578h.0091c.0082 0 .0178 0 .037.0206.0777.0844.2457.4411.1233 1.9162-.0288.3038.0442.561.218.7646.1177.1346.2658.2392.432.3052a4.96 4.96 0 0 0-1.2202 1.144zM7.242 18.48a.43.43 0 0 1-.1608.0374.129.129 0 0 1-.1056-.0403c-.0312-.0327-.1018-.144-.0792-.4728.0158-.1618.0384-.3231.0595-.48a7 7 0 0 0 .0845-.8933c.5673.3715 1.1961.7651 1.6032.9466-.266.2356-.8194.6595-1.4016.9033zm7.404-.0528a5.35 5.35 0 0 1-3.47 1.632 6.3 6.3 0 0 1-.4627.0173c-1.7361 0-2.6184-.7368-3.024-1.1472 1.9618-.8463 2.3597-2.0563 2.5335-2.5849a2 2 0 0 1 .048-.1344c.0749-.0374.313-.144 1.0473-.419.576-.2074 1.2668-.4396 1.8759-.645.5073-.171.9456-.3193 1.1851-.4072l.0197-.0062a1 1 0 0 1 .096-.023l.0134.0173c.2232.2909.5914.468.5947.4704.2768.1236.5728.1983.875.2208-.0071 1.0488-.4862 2.1365-1.329 3.0087zm1.5216-3.5908c-.7263 0-.9811-.2338-1.2187-.5166-1.1794-1.4059-2.4831-1.6363-2.9895-1.6704a7.3 7.3 0 0 0-.4733-.0158c-.1277 0-.2525.0034-.3744.011a5.7 5.7 0 0 1 1.824-.3034c1.3008 0 2.5532.4608 3.721 1.369.4762.3701.8266.6326 1.1294.8434a28 28 0 0 1-.5976.168l-.096.0264a5.76 5.76 0 0 1-.9235.0883zm.4526 2.6586c-.0763-.0672-.192-.1742-.3115-.2832a4.7 4.7 0 0 0 .2477-.864c.0566-.3115.0921-.72.1085-.9364a8.6 8.6 0 0 0 1.0224-.2175c.4046-.1161.717-.2481.9398-.3984-.6946 1.7343-1.7006 2.496-2.007 2.6985zm2.4034-3.9662c-.1032-.8548-.4493-1.9118-.5847-2.3227-.0144-.048-.0264-.0825-.0345-.108-.0101-.0327-.0413-.1195-.1056-.2971-.1666-.4652-.5141-1.4318-.576-1.718-.0888-.4204.1118-.9988.24-1.0492a.35.35 0 0 1 .1238-.0226c.2362 0 .528.2232.7589.5832.2794.432.445 1.0046.4666 1.6076.048 1.3156-.074 2.4148-.288 3.3268\"/></svg>"};
+const JOIN_SVC = [
+  {id: 'zoom', name: 'Zoom', app: 'Zoom', re: /(?:^|\/\/|\.)zoom(?:gov)?\.(?:us|com)\/(?:j|w|my|s|wc\/join)\/|\/zoom\/\d{9,11}\b/i},
+  {id: 'meet', name: 'Google Meet', re: /meet\.google\.com\/[a-z]{3,4}-[a-z]{4}-[a-z]{3}/i},
+  {id: 'teams', name: 'Teams', app: 'Teams', re: /teams\.(?:microsoft|live)\.com\/(?:l\/meetup-join|meet|v2\/\?meetingjoin)/i},
+  {id: 'webex', name: 'Webex', re: /[\w-]+\.webex\.com\/(?:meet|join|[\w-]+\/j\.php|wbxmjs)/i},
+  {id: 'slack', name: 'Slack huddle', re: /app\.slack\.com\/huddle\//i},
+  {id: 'jitsi', name: 'Jitsi', re: /meet\.jit\.si\//i},
+  {id: 'whereby', name: 'Whereby', re: /whereby\.com\/[\w-]+/i},
+  {id: 'chime', name: 'Amazon Chime', re: /chime\.aws\/\d+/i},
+  {id: 'goto', name: 'GoTo Meeting', re: /(?:meet\.goto\.com|global\.gotomeeting\.com|gotomeet\.me)\//i},
+];
+const unHtml = t => String(t || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&nbsp;/g, ' ');
+function joinInfo(e) {
+  if (!e) return null;
+  const texts = [e.link, e.location, unHtml(e.description)].filter(Boolean).map(String);
+  const raw = [e.link, e.location, String(e.description || '').replace(/&amp;/g, '&')].filter(Boolean).map(String);  // links inside <a href> too
+  const urls = raw.flatMap(t => t.match(/https?:\/\/[^\s"'<>()\]]+/g) || []).map(u => u.replace(/[.,;:!]+$/, ''));
+  let svc = null, url = '';
+  for (const u of urls) { const s1 = JOIN_SVC.find(x => x.re.test(u)); if (s1) { svc = s1; url = u; break; } }
+  if (!svc && e.link && /^https?:\/\//.test(e.link)) { svc = {id: 'web', name: 'the call'}; url = e.link; }
+  if (!svc) return null;
+  const all = texts.join('\n');
+  let id = '', pwd = '', app = '';
+  if (svc.id === 'zoom') {
+    id = (url.match(/(?:\/j\/|\/w\/|\/zoom\/)(\d{9,11})/) || [])[1] || '';
+    pwd = (url.match(/[?&]pwd=([^&#]+)/) || [])[1] || '';
+  }
+  if (!id) id = ((all.match(/meeting id\s*[:#]?\s*((?:\d[\s-]?){9,12}\d)/i) || [])[1] || '').replace(/[\s-]/g, '');
+  if (!pwd) pwd = (all.match(/pass(?:code|word)\s*[:=]\s*([A-Za-z0-9.@*_-]{4,16})/i) || [])[1] || '';
+  if (svc.id === 'zoom' && id) app = `zoommtg://zoom.us/join?action=join&confno=${id}${pwd && !/[*]/.test(pwd) ? `&pwd=${encodeURIComponent(pwd)}` : ''}`;
+  if (svc.id === 'teams' && /^https:\/\/teams\.microsoft\.com\//.test(url)) app = url.replace(/^https:\/\/teams\.microsoft\.com/, 'msteams:');
+  if (svc.id === 'meet') id = (url.match(/meet\.google\.com\/([a-z-]+)/i) || [])[1] || '';
+  const phone = (all.match(/(?:dial[- ]in|join by phone|tel:)\s*:?\s*(\+?\d[\d\s().-]{7,}\d)/i) || [])[1] || '';
+  return {svc, url, id, pwd, app, phone: phone.trim(), host: (url.match(/^https?:\/\/([^/]+)/) || [])[1] || ''};
+}
+const fmtMeetingId = id => /^\d{10,11}$/.test(id) ? id.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1 $2 $3') : /^\d{9}$/.test(id) ? id.replace(/^(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3') : id;
+function joinTiming(e) {   // minutes to the start (negative once started) and whether joining makes sense now
+  if (!e?.date || !e.start) return {soon: false, over: false, text: ''};
+  const at = (d, hm) => new Date(`${d}T${hm}:00`);
+  const now = new Date(), start = at(e.date, e.start), end = at(e.date, e.end || e.start);
+  const mins = Math.round((start - now) / 60000), over = now > end && e.end;
+  const soon = !over && mins <= 10 && now <= (e.end ? end : new Date(start.getTime() + 3600000));
+  const text = over ? 'Ended' : mins > 0 && mins < 60 ? `Starts in ${mins} min` : mins > 0 ? '' : mins === 0 ? 'Starting now'
+    : `Started ${-mins < 60 ? -mins + ' min' : Math.round(-mins / 60) + ' h'} ago`;
+  return {soon, over, text, mins};
+}
+const joinLogo = j => JOIN_LOGO[j.svc.id] || '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 10l5-3v10l-5-3z"/><rect x="3" y="6" width="12" height="12" rx="2"/></svg>';
+function joinControl(e, opts = {}) {   // the Join button (prominent when the meeting is about to start) + ways to join
+  const j = joinInfo(e); if (!j) return '';
+  const t = joinTiming(e);
+  if (t.over && !opts.always) return '';
+  const hot = t.soon || opts.hot, label = j.svc.id === 'web' ? 'Join' : `Join ${j.svc.name}`;
+  const rec = D.anarlog && !e.recording ? `<button type="button" data-recjoin="${esc(e.id)}"><span class="rdot"></span>Record &amp; join<small>Opens Anarlog so it records this call, then joins</small></button>` : '';
+  const menu = opts.compact ? '' : `<details class="joinm"><summary class="joinmore" aria-label="More ways to join ${esc(e.title)}" title="More ways to join"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="menu">
+      ${rec}
+      ${j.app ? `<a href="${esc(j.app)}" data-joinapp>Open in the ${esc(j.svc.app)} app<small>Skips the browser page</small></a>` : ''}
+      <a href="${esc(j.url)}" target="_blank" rel="noopener">Join in the browser<small>${esc(j.host)}</small></a>
+      <button type="button" data-cptxt="${esc(j.url)}">Copy the link</button>
+      ${j.id ? `<button type="button" data-cptxt="${esc(j.id)}">Copy the meeting ID<small>${esc(fmtMeetingId(j.id))}</small></button>` : ''}
+      ${j.pwd ? `<button type="button" data-cptxt="${esc(j.pwd)}">Copy the passcode</button>` : ''}
+      ${j.phone ? `<a href="tel:${esc(j.phone.replace(/[^\d+]/g, ''))}">Join by phone<small>${esc(j.phone)}</small></a>` : ''}
+    </div></details>`;
+  return `<span class="joinc ${hot ? 'hot' : ''} ${opts.compact ? 'compact' : ''}">
+    <a class="joinb" href="${esc(j.url)}" target="_blank" rel="noopener" data-joinlink="${esc(e.id)}" title="${esc(label + ' · ' + j.host + (t.text ? ' · ' + t.text : ''))} (J)">${joinLogo(j)}<span>${esc(opts.compact ? 'Join' : label)}</span></a>${menu}
+    </span>`;
+}
+function joinWhen(e) {   // "Starts in 4 min" / "Started 3 min ago", next to the meeting's status
+  const t = joinTiming(e);
+  return joinInfo(e) && t.text && !t.over ? `<span class="joinwhen ${t.mins <= 0 ? 'live' : ''}">${esc(t.text)}</span>` : '';
+}
+async function recordAndJoin(id) {
+  const e = evById(id), j = joinInfo(e); if (!j) return;
+  try {
+    const r = await post('/api/record-join', {url: j.url});
+    if (!r.ok) throw new Error(await r.text());
+    toast('Anarlog is open and ready to record; joining the call…');
+  } catch (err) { window.open(j.url, '_blank', 'noopener'); toast("Couldn't open Anarlog: " + err.message + ". Joined without it."); }
+}
+document.addEventListener('click', e => {
+  document.querySelectorAll('details.joinm[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu a, .menu button')) d.removeAttribute('open'); });
+  if (e.target.closest('.agr .joinc')) { e.stopPropagation(); return; }   // join from Home, don't also open the meeting
+  const r = e.target.closest('[data-recjoin]'); if (r) { e.preventDefault(); e.stopPropagation(); recordAndJoin(r.dataset.recjoin); }
+}, true);
+document.addEventListener('keydown', e => {   // J: join the meeting on screen
+  if (e.key !== 'j' && e.key !== 'J' || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const b = document.querySelector('#main .meetingActions .joinb'); if (b) { e.preventDefault(); b.click(); }
+});
 function eventStatus(e) {
   const hm = nowHM(), today = e.date === D.today;
   if (e.date < D.today || (today && (e.end || e.start || '23:59') < hm))
@@ -2417,14 +2524,14 @@ function viewEvent(e) {
   const rel = related(e, e.people);
   const carryAll = rel.slice(0, 2).flatMap(m => m.actions.filter(a => !isDone(m, a)).map(a => ({m, a})));
   const carry = S.carryAll ? carryAll : carryAll.slice(0, 6);
-  const busy = e.prep === 'running' || e.prep === 'queued', join = live && e.link;
+  const jc = joinControl(e), busy = e.prep === 'running' || e.prep === 'queued', join = live && jc;
   const refresh = `<button class="btn2" data-prep="${esc(e.id)}" ${busy ? 'disabled' : ''} title="Search Gmail &amp; Drive and write the prep brief">${e.prep === 'queued' ? 'Queued · offline' : busy ? 'Preparing…' : e.prep === 'error' ? 'Try again' : e.brief ? 'Refresh' : 'Prepare now'}</button>`;
-  const more = `<div class="pn">${aiBtn()}</div>${join ? refresh : ''}${e.location ? `<span>${esc(e.location)}</span>` : ''}${note ? `<span>${esc(note)}</span>` : ''}`;
+  const more = `<div class="pn">${aiBtn()}</div>${join ? refresh : ''}${e.location && !/^https?:\/\//i.test(e.location.trim()) ? `<span>${esc(e.location)}</span>` : ''}${note ? `<span>${esc(note)}</span>` : ''}`;
   return withChat(`<div class="head meetingHead"><div><h1>${esc(e.title)}</h1>
     <div class="meta"><span>${esc(fmt(pd(e.date), {weekday:'short', month:'short', day:'numeric'}))} · ${esc(range(e))}</span>
-      <span class="tag ${status === 'In progress' ? 'action_needed' : status === 'Not recorded' ? 'fyi' : 'waiting_on_others'}" title="${esc(note)}">${esc(status)}</span>
+      <span class="tag ${status === 'In progress' ? 'action_needed' : status === 'Not recorded' ? 'fyi' : 'waiting_on_others'}" title="${esc(note)}">${esc(status)}</span>${status === 'In progress' ? joinWhen(e) : ''}
       ${meetingProjectChips('event', e.id, projectsOfEvent(e))}${linkBtn('event', e)}${attendees(e.people)}</div></div>
-    <div class="meetingActions">${join ? `<a class="join" href="${esc(e.link)}" target="_blank" rel="noopener">Join</a>` : refresh}${meetingMenu(more)}</div></div>
+    <div class="meetingActions">${jc}${join ? '' : refresh}${meetingMenu(more)}</div></div>
     ${briefBlock(e)}
     ${linkedBlock('event', e)}
     ${chatSide(MEET_MIN) ? '' : inlineAsk(eventChatKey(e))}
@@ -3328,7 +3435,7 @@ function agendaRow(x, isNext) {
   return `<div class="agr ${x.past ? 'past' : ''} ${isNext ? 'next' : ''}" role="link" tabindex="0" ${go} title="${esc(x.title)}">
     <span class="tm">${esc(x.start)}</span><span class="bar" style="background:${x.p ? esc(projColor(x.p)) : 'var(--line)'}" title="${esc(x.p ? x.p.name : 'No project')}"></span>
     <span class="bd"><span class="tt">${esc(x.title)}</span><span class="sub">${[x.dur ? `${x.dur} min` : '', ppl, x.live ? 'Now' : '', ...(() => { const n = ev && !x.past ? eventWork(ev).decs.filter(d => d.bucket === 'open').length : 0; return n ? [`${n} decision${n > 1 ? 's' : ''}`] : []; })()].filter(Boolean).map(esc).join(' · ')}</span>
-      ${isNext && x.kind === 'event' ? `<button class="bbtn sm" data-openprep="${esc(x.id)}">${ico('file')}${brief ? 'Meeting brief' : 'Prepare'}</button>` : ''}</span></div>`;
+      ${ev && !x.past && joinTiming(ev).soon ? joinControl(ev, {compact: true}) : ''}${isNext && x.kind === 'event' ? `<button class="bbtn sm" data-openprep="${esc(x.id)}">${ico('file')}${brief ? 'Meeting brief' : 'Prepare'}</button>` : ''}</span></div>`;
 }
 function briefAgenda(M, R) {
   if (!M.agenda.length) return `<p class="bempty">No meetings ${R.past ? 'in the past week' : R.daily ? 'today' : 'this week'}.</p>`;

@@ -37,6 +37,7 @@ Meetings collects every meeting into **one place you can trust**:
 | ✅ **One action list** | Every open item from every meeting, yours first. Pin, reassign, tick off; ticking a duplicate ticks them all. |
 | 📁 **Projects, automatically** | Meetings are grouped into projects with status, risks, next steps and a project-level chat. Create your own project and Meetings pulls in the right meetings, emails and chats. |
 | 🔗 **Connected meetings** | Click the chain icon to link related meetings. Suggestions come instantly, explained ("same people · same Jira issue"), and the linked context flows into chat and prep. |
+| 🎥 **Join in one click** | Zoom, Google Meet, Teams, Webex and more: one Join button with the meeting ID, passcode and app links at hand, and **Record & join** with Anarlog on a Mac. |
 | 🗓️ **Prep briefs** | Before each meeting: last time's decisions, open actions, the relevant emails and docs. |
 | 💬 **Ask anything** | "What did we decide about the cutover?" Answers come with citations to the exact meeting. |
 | 📥 **Any recorder** | Google Meet notes by Gemini, a drop folder for Zoom, Teams, Otter or Fireflies exports, and Anarlog on macOS. |

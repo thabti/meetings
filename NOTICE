@@ -9,3 +9,6 @@ Third-party material:
 - Claude, Codex and Gemini logos (ui/logos, embedded in ui/setup.html), from LobeHub Icons, MIT License, see
   ui/logos/LICENSE-lobehub.txt. The marks are trademarks of Anthropic, OpenAI and Google, shown only to identify
   the tools Meetings works with; Meetings is not affiliated with or endorsed by them.
+- Zoom, Google Meet, Microsoft Teams and Slack logos (embedded in ui/app.html) from the gilbarbara/logos collection,
+  CC0 1.0; Webex and Jitsi logos from Simple Icons, CC0 1.0. Trademarks of their owners, shown only to identify the
+  meeting service.
