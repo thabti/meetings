@@ -13,8 +13,8 @@ RUN = os.path.join(ROOT, "meetings")   # the package folder; Python runs its __m
 
 SCRIPTS = {
     # sources: where notes come from
-    "export.py": "meetings.sources.anarlog", "gemini_sync.py": "meetings.sources.google_meet",
-    "transcripts.py": "meetings.sources.transcripts", "watch_folder.py": "meetings.sources.drop_folder",
+    "anarlog.py": "meetings.sources.anarlog", "google_meet.py": "meetings.sources.google_meet",
+    "transcripts.py": "meetings.sources.transcripts", "drop_folder.py": "meetings.sources.drop_folder",
     "demo.py": "meetings.sources.demo",
     # AI jobs
     "enrich.py": "meetings.ai.enrich", "attachments.py": "meetings.ai.attachments",
