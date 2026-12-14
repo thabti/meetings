@@ -449,7 +449,7 @@ def status(query=None):
         "platform": paths.PLATFORM,
         "os": f"{platform.system()} {platform.release()}".strip(),
         "python": platform.python_version(),
-        "python_ok": sys.version_info >= (3, 10),
+        "python_ok": sys.version_info >= (3, 12),
         "app_home": _place(paths.APP_HOME),
         "notes": _place(paths.NOTES),
         "config": dict(_place(paths.CONFIG), error=err),

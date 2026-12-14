@@ -436,7 +436,7 @@ function fill() {
   const env = [`${s.os}`, `Python ${s.python}`];
   $('#envLine').textContent = 'This computer: ' + env.join(' · ');
   const problems = [];
-  if (!s.python_ok) problems.push('Meetings needs Python 3.10 or newer.');
+  if (!s.python_ok) problems.push('Meetings needs Python 3.12 or newer (the installer brings its own).');
   if (!s.app_home.writable) problems.push(`Can't write to ${s.app_home.path}.`);
   if (s.config.error) problems.push(s.config.error);
   msg('#envMsg', problems.join(' '), problems.length ? 'err' : '');

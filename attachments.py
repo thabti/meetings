@@ -168,7 +168,7 @@ def safe_id(mid):
 
 
 def safe_name(name):
-    n = re.sub(r"[\x00-\x1f/\\:]+", "_", os.path.basename(str(name))).strip().lstrip(".")
+    n = re.sub(r"[\x00-\x1f/\\:]+", "_", str(name).rsplit("/", 1)[-1]).strip().lstrip(".")   # same result on every OS
     return (n or "attachment")[:150]
 
 

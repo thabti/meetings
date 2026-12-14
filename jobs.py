@@ -50,6 +50,7 @@ def _on_stop(signum, _frame):
 
 def _install_stop_handlers():
     import threading
+    compat.tie_children_to_me()   # Windows: no signals reach us when stopped, so tie the children to this process
     if threading.current_thread() is not threading.main_thread():
         return
     for sig in compat.stop_signals():
