@@ -6,3 +6,6 @@ Free for personal and other noncommercial use. Any use by or for a business or o
 
 Third-party material:
 - Geist font (ui/fonts/*.woff2), SIL Open Font License 1.1, see ui/fonts/OFL.txt.
+- Claude, Codex and Gemini logos (ui/logos, embedded in ui/setup.html), from LobeHub Icons, MIT License, see
+  ui/logos/LICENSE-lobehub.txt. The marks are trademarks of Anthropic, OpenAI and Google, shown only to identify
+  the tools Meetings works with; Meetings is not affiliated with or endorsed by them.

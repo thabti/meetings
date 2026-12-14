@@ -97,7 +97,7 @@ release instead of the latest code: `curl -fsSL …/install.sh | MEETINGS_REF=v1
 
 ## 🧭 Guided setup
 
-<img src="docs/screenshots/setup-connect.png" alt="Connect an AI: each tool with its status and one action; Claude Code mid sign-in with its link and a code box" width="100%">
+<img src="docs/screenshots/setup-ai-signin.png" alt="Connect an AI: each tool with its status and one action; Claude Code mid sign-in with its link and a code box" width="100%">
 
 The setup page walks you through everything, from the browser, in a few minutes:
 
