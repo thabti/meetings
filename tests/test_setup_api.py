@@ -141,7 +141,7 @@ class ConfigTests(SetupApiBase):
         self.assertFalse(setup_api.post("/api/setup/config", {"me": "B"})[1]["restart_required"])
         self.assertFalse(setup_api.post("/api/setup/config", {"port": 8765})[1]["restart_required"])
         self.assertTrue(setup_api.post("/api/setup/config", {"port": 8766})[1]["restart_required"])
-        self.assertTrue(setup_api.post("/api/setup/config", {"data_dir": "/tmp/x"})[1]["restart_required"])
+        self.assertTrue(setup_api.post("/api/setup/config", {"data_dir": os.path.join(tempfile.gettempdir(), "x")})[1]["restart_required"])
 
     def test_broken_config_is_never_replaced(self):
         os.makedirs(self.home, exist_ok=True)
