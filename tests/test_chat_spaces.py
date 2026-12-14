@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import chat_spaces as c  # noqa: E402
+from meetings.google import chat_spaces as c  # noqa: E402
 
 TZ = dt.timezone(dt.timedelta(hours=3))
 NOW = dt.datetime(2026, 12, 12, 20, 0, tzinfo=TZ)

@@ -8,8 +8,8 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import meeting_projects as mp  # noqa: E402
-import server  # noqa: E402
+from meetings.store import meeting_projects as mp  # noqa: E402
+from meetings.web import server  # noqa: E402
 
 
 class MeetingProjects(unittest.TestCase):

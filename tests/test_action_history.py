@@ -3,7 +3,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import server
+from meetings.web import server
 
 
 class ActionHistory(unittest.TestCase):

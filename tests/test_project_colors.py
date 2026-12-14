@@ -11,7 +11,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import overrides  # noqa: E402
+from meetings.store import overrides  # noqa: E402
 
 
 class ProjectColorTests(unittest.TestCase):

@@ -212,8 +212,10 @@ removes that Python.
 
 - 🆕 [What's new](CHANGELOG.md): release notes.
 - 📖 [The full guide](docs/GUIDE.md): every feature, the work queue and AI budget, MCP, Google access, offline mode, Cloud Run.
-- 🛠️ [For developers](CLAUDE.md): layout and rules (Python standard library only, append-only data, untrusted content).
-  Tests: `python3 -X utf8 -I -m unittest discover -s tests`.
+- 🏗️ [Architecture](docs/ARCHITECTURE.md): how the code is organised (the `meetings/` package: core, store,
+  sources, google, ai, ask, web, system), how jobs run, and the entry points.
+- 🛠️ [For developers](CLAUDE.md): the rules (Python standard library only, append-only data, untrusted content,
+  cross-platform) and checks. Tests: `python3 -X utf8 -I -m unittest discover -s tests`.
 
 ## 💼 License
 

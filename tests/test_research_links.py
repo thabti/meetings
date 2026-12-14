@@ -4,7 +4,7 @@ import sys
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import research  # noqa: E402
+from meetings.ai import research  # noqa: E402
 
 
 class CleanLinks(unittest.TestCase):

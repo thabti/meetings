@@ -150,10 +150,14 @@ main() {
   PREV=""
   [ -L "$APP_HOME/app" ] && PREV=$(readlink "$APP_HOME/app" || true)
   # upgrading: a fresh, verified backup with the version you have, before anything changes
-  if [ -n "$PREV" ] && [ -f "$APP_HOME/app/backup.py" ]; then
+  # the installed version's own backup: run.py (1.1+) or backup.py at the top (1.0.x)
+  OLD_BACKUP=""
+  if [ -f "$APP_HOME/app/run.py" ]; then OLD_BACKUP="$APP_HOME/app/run.py backup.py"
+  elif [ -f "$APP_HOME/app/backup.py" ]; then OLD_BACKUP="$APP_HOME/app/backup.py"; fi
+  if [ -n "$PREV" ] && [ -n "$OLD_BACKUP" ]; then
     if [ "$DRY" = 1 ]; then
-      dry "\"$PY\" -X utf8 -I \"$APP_HOME/app/backup.py\" --now   (backup before upgrading)"
-    elif "$PY" -X utf8 -I "$APP_HOME/app/backup.py" --now >/dev/null 2>&1; then
+      dry "\"$PY\" -X utf8 -I $OLD_BACKUP --now   (backup before upgrading)"
+    elif "$PY" -X utf8 -I $OLD_BACKUP --now >/dev/null 2>&1; then
       info "backed up your notes before upgrading (Settings → Backup lists it)"
     else
       info "note: the backup before upgrading did not work; continuing (upgrades never touch your notes)"

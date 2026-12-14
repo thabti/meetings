@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import user_projects as up  # noqa: E402
+from meetings.store import user_projects as up  # noqa: E402
 
 
 class UserProjects(unittest.TestCase):

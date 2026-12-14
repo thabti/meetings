@@ -13,7 +13,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import service  # noqa: E402
+from meetings.system import service  # noqa: E402
 
 PY = "/home/u/.local/share/meetings/python"
 APP = "/home/u/Library/Application Support/Meetings/app"
@@ -23,12 +23,12 @@ DASH, SYNC, PREP = service.JOBS
 
 class CommandTests(unittest.TestCase):
     def test_command_is_python_utf8_isolated_script(self):
-        self.assertEqual(service.command(DASH, PY, APP), [PY, "-X", "utf8", "-I", f"{APP}/server.py"])
+        self.assertEqual(service.command(DASH, PY, APP), [PY, "-X", "utf8", "-I", f"{APP}/run.py", "server.py"])
         self.assertEqual(service.command(PREP, PY, APP)[-3:], ["--upcoming", "--hours", "24"])
 
     def test_windows_paths(self):
         cmd = service.command(SYNC, r"C:\py\python.exe", r"C:\Users\u\AppData\Local\Meetings\app", "windows")
-        self.assertEqual(cmd[-1], r"C:\Users\u\AppData\Local\Meetings\app\export.py")
+        self.assertEqual(cmd[-2:], [r"C:\Users\u\AppData\Local\Meetings\app\run.py", "export.py"])
 
     def test_labels(self):
         self.assertEqual(service.label(DASH, "mac"), "com.meetings.dashboard")
@@ -52,7 +52,7 @@ class PlistTests(unittest.TestCase):
         d = plistlib.loads(text.encode())
         self.assertEqual(d["Label"], "com.meetings.dashboard")
         self.assertTrue(d["KeepAlive"] and d["RunAtLoad"])
-        self.assertEqual(d["ProgramArguments"], [PY, "-X", "utf8", "-I", f"{APP}/server.py"])
+        self.assertEqual(d["ProgramArguments"], [PY, "-X", "utf8", "-I", f"{APP}/run.py", "server.py"])
         self.assertEqual(d["StandardOutPath"], f"{LOGS}/dashboard.log")
         self.assertEqual(service.plist_port(text), 9000)
 
@@ -82,7 +82,7 @@ class SystemdTests(unittest.TestCase):
         self.assertIn(service.OWNED_MARK, text)
         self.assertIn("Restart=always", text)
         self.assertIn("WantedBy=default.target", text)
-        self.assertIn(f'ExecStart="{PY}" "-X" "utf8" "-I" "{APP}/server.py"', text)
+        self.assertIn(f'ExecStart="{PY}" "-X" "utf8" "-I" "{APP}/run.py" "server.py"', text)
         self.assertIn(f"StandardOutput=append:{LOGS}/dashboard.log", text)
         self.assertEqual(service.unit_port(text), 9000)
 

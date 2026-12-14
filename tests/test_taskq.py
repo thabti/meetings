@@ -12,8 +12,8 @@ import unittest
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import projects  # noqa: E402
-import taskq  # noqa: E402
+from meetings.ai import projects  # noqa: E402
+from meetings.core import taskq  # noqa: E402
 
 T0 = dt.datetime(2026, 12, 14, 10, 0, tzinfo=dt.timezone(dt.timedelta(hours=4)))  # a Monday
 

@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import categories  # noqa: E402
+from meetings.store import categories  # noqa: E402
 
 
 class CategoryLog(unittest.TestCase):

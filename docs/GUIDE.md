@@ -11,28 +11,28 @@ related emails/Drive docs, and daily/weekly briefs. An MCP server lets Claude Co
 
 | Piece | File | Runs |
 |---|---|---|
-| Settings → Usage tracks AI attempts, reported costs, Google Workspace CLI calls and MCP tools locally | `usage.py` | per call, hourly roll-up |
-| Export Anarlog meetings → Markdown | `export.py` | every 10 min (background job, macOS) |
-| Import Google Meet "Notes by Gemini" docs from Drive | `gemini_sync.py` | Refresh button / on demand |
-| Related emails, Drive docs, open asks per meeting | `enrich.py` | after each new meeting |
-| Quick links per stack technology: website, docs, API reference, status, changelog, support, GitHub, console | `stack_links.py` | Refresh (rebuilt every 14 days or when `tech_stack` changes) |
-| Web research: docs, API references, integration guides for your `tech_stack` | `research.py` | Refresh (meetings of the last 3 days), *Web → Search again* |
-| Meeting prep for the next 24h: email & Drive, prep brief | `prep.py` | every 30 min (background job), Refresh, *Prepare now* |
-| Daily + weekly brief, workstreams, action grouping | `rollup.py` | after each new meeting + 18:00 daily |
-| Projects: group meetings into projects, classify category / stage / status | `projects.py` | after each new meeting summary, Refresh, Reclassify button |
-| Project refresh: Gmail, Google Calendar and Drive search for one project (read-only) | `project_context.py` | *Refresh project* button |
-| IT portfolio snapshot (Google Sheet, read-only) for mapping projects to official entries | `portfolio.py` | Refresh (at most daily) |
-| Full-text search (SQLite FTS5, in memory) over notes, AI summaries, actions, transcripts, email/Drive context, annotations | `search.py` | on demand (index rebuilt when data changes) |
-| Chat: answers questions from the best-matching passages, with cited sources | `chat.py` | Ask box (dashboard) |
-| Annotations: your highlights + notes on meetings | `annotations.py` | dashboard (select text → Annotate) |
-| Email attachments: download, read (Word/PowerPoint/Excel/PDF; on Linux and Windows PDFs need pdftotext and .doc LibreOffice), explain | `attachments.py` | after email context; Refresh (last 3 days); *Pull* button |
-| Jira issues and Confluence pages related to a meeting (read-only, all projects) | `jira.py` | Refresh (last 3 days), Web tab |
-| Combined summary is the default when a meeting has notes from multiple recordings. The original notes remain available. | `merge_notes.py` | after new meetings, on Refresh, or with **Generate combined summary** on the meeting page |
-| One email thread for the side panel (Workspace CLI directly, no AI; Claude job as fallback) | `mail_view.py` | when you open an email in the dashboard |
-| Reply / reply all from the email panel, saved as a Gmail **draft** in the thread (never sent from here) | `mail_reply.py` | *Save draft in Gmail* in the email panel |
-| Duplicate action items (same work from the notes and the AI, reworded): merged under the clearest one (+N merged; ticking it ticks all) | `dedupe_actions.py` (Gemini → Codex → Claude) | after new meetings, Refresh (last 14 days), *Merge duplicates* on a meeting's Actions tab |
-| Refresh all actions: for every meeting of the last 14 days, find missing action items, then merge duplicates and re-group projects (ticks, owners and pins stay) | `refresh_actions.py` | *Refresh all actions* on the Actions page |
-| Google Workspace access: Workspace CLI (`gwscli`) first, claude.ai connectors as fallback; health check for Settings | `workspace.py`, `gws_mcp.py` | every Google job; Settings → Google Workspace access |
+| Settings → Usage tracks AI attempts, reported costs, Google Workspace CLI calls and MCP tools locally | `meetings/core/usage.py` | per call, hourly roll-up |
+| Export Anarlog meetings → Markdown | `meetings/sources/export.py` | every 10 min (background job, macOS) |
+| Import Google Meet "Notes by Gemini" docs from Drive | `meetings/sources/gemini_sync.py` | Refresh button / on demand |
+| Related emails, Drive docs, open asks per meeting | `meetings/ai/enrich.py` | after each new meeting |
+| Quick links per stack technology: website, docs, API reference, status, changelog, support, GitHub, console | `meetings/ai/stack_links.py` | Refresh (rebuilt every 14 days or when `tech_stack` changes) |
+| Web research: docs, API references, integration guides for your `tech_stack` | `meetings/ai/research.py` | Refresh (meetings of the last 3 days), *Web → Search again* |
+| Meeting prep for the next 24h: email & Drive, prep brief | `meetings/ai/prep.py` | every 30 min (background job), Refresh, *Prepare now* |
+| Daily + weekly brief, workstreams, action grouping | `meetings/ai/rollup.py` | after each new meeting + 18:00 daily |
+| Projects: group meetings into projects, classify category / stage / status | `meetings/ai/projects.py` | after each new meeting summary, Refresh, Reclassify button |
+| Project refresh: Gmail, Google Calendar and Drive search for one project (read-only) | `meetings/ai/project_context.py` | *Refresh project* button |
+| IT portfolio snapshot (Google Sheet, read-only) for mapping projects to official entries | `meetings/ai/portfolio.py` | Refresh (at most daily) |
+| Full-text search (SQLite FTS5, in memory) over notes, AI summaries, actions, transcripts, email/Drive context, annotations | `meetings/ask/search.py` | on demand (index rebuilt when data changes) |
+| Chat: answers questions from the best-matching passages, with cited sources | `meetings/ask/chat.py` | Ask box (dashboard) |
+| Annotations: your highlights + notes on meetings | `meetings/store/annotations.py` | dashboard (select text → Annotate) |
+| Email attachments: download, read (Word/PowerPoint/Excel/PDF; on Linux and Windows PDFs need pdftotext and .doc LibreOffice), explain | `meetings/ai/attachments.py` | after email context; Refresh (last 3 days); *Pull* button |
+| Jira issues and Confluence pages related to a meeting (read-only, all projects) | `meetings/ai/jira.py` | Refresh (last 3 days), Web tab |
+| Combined summary is the default when a meeting has notes from multiple recordings. The original notes remain available. | `meetings/ai/merge_notes.py` | after new meetings, on Refresh, or with **Generate combined summary** on the meeting page |
+| One email thread for the side panel (Workspace CLI directly, no AI; Claude job as fallback) | `meetings/google/mail_view.py` | when you open an email in the dashboard |
+| Reply / reply all from the email panel, saved as a Gmail **draft** in the thread (never sent from here) | `meetings/google/mail_reply.py` | *Save draft in Gmail* in the email panel |
+| Duplicate action items (same work from the notes and the AI, reworded): merged under the clearest one (+N merged; ticking it ticks all) | `meetings/ai/dedupe_actions.py` (Gemini → Codex → Claude) | after new meetings, Refresh (last 14 days), *Merge duplicates* on a meeting's Actions tab |
+| Refresh all actions: for every meeting of the last 14 days, find missing action items, then merge duplicates and re-group projects (ticks, owners and pins stay) | `meetings/ai/refresh_actions.py` | *Refresh all actions* on the Actions page |
+| Google Workspace access: Workspace CLI (`gwscli`) first, claude.ai connectors as fallback; health check for Settings | `meetings/google/workspace.py`, `meetings/google/gws_mcp.py` | every Google job; Settings → Google Workspace access |
 | Dashboard + API + smart refresh | `server.py`, `ui/app.html` | always (background job) |
 | MCP server (`meetings`) | `mcp_server.py`, served at `http://meeting.localhost:8765/mcp` | the dashboard; Claude Code's stdio entry relays to it |
 | Branded notifications | `brand/notifier.swift` → `notifier/Meetings.app` | on events |
@@ -42,16 +42,16 @@ related emails/Drive docs, and daily/weekly briefs. An MCP server lets Claude Co
 
 | Task | Provider |
 |---|---|
-| Daily/weekly summaries, workstreams, action grouping, projects, chat answers (text only) | **Gemini (Antigravity CLI) → Codex CLI → Claude Code**, first that succeeds (`llm.py`); a provider that hits its usage limit is skipped for an hour (`MEETINGS_LLM_COOLDOWN_MIN`), so e.g. a Codex limit goes straight to Claude |
-| Email/Drive/Chat context per meeting, project refresh (Gmail, Calendar, Drive, Chat) | **plan → gather → judge** (`gather.py`): search terms and the judgment from **Gemini → Codex → Claude** (`llm.py`, text only); the data fetched by the **Workspace CLI** with no AI. Gmail searches Google holds for approval are fetched in one small Claude (haiku) call through the connector. Without the CLI: the old Claude Code + connectors path |
+| Daily/weekly summaries, workstreams, action grouping, projects, chat answers (text only) | **Gemini (Antigravity CLI) → Codex CLI → Claude Code**, first that succeeds (`meetings/core/llm.py`); a provider that hits its usage limit is skipped for an hour (`MEETINGS_LLM_COOLDOWN_MIN`), so e.g. a Codex limit goes straight to Claude |
+| Email/Drive/Chat context per meeting, project refresh (Gmail, Calendar, Drive, Chat) | **plan → gather → judge** (`meetings/google/gather.py`): search terms and the judgment from **Gemini → Codex → Claude** (`meetings/core/llm.py`, text only); the data fetched by the **Workspace CLI** with no AI. Gmail searches Google holds for approval are fetched in one small Claude (haiku) call through the connector. Without the CLI: the old Claude Code + connectors path |
 | Gemini notes import | Docs found and read by the **Workspace CLI** (no AI); notes extracted by Gemini → Codex → Claude |
 | Jira/Confluence, attachment downloads | **Claude Code** (claude.ai Atlassian and Gmail connectors: no CLI covers them) |
-| Web research (`research.py`) | **Claude Code** with only `WebSearch` + `WebFetch`; queries carry technology/topic terms only, never names, emails or internal figures |
-| Prep brief (`prep.py`, text only) | **Gemini (Antigravity) → Codex → Claude** (`llm.py`) |
+| Web research (`meetings/ai/research.py`) | **Claude Code** with only `WebSearch` + `WebFetch`; queries carry technology/topic terms only, never names, emails or internal figures |
+| Prep brief (`meetings/ai/prep.py`, text only) | **Gemini (Antigravity) → Codex → Claude** (`meetings/core/llm.py`) |
 
 Change the summary order in `config.json` (`llm_order`) or with `MEETINGS_LLM_ORDER`; force one with `MEETING_LLM=codex|agy|claude`.
 Codex runs `--sandbox read-only`; Antigravity runs `--sandbox` in an empty work dir; both are told not to use tools.
-Opening one email in the side panel needs no AI at all: `mail_view.py` reads the thread straight from the Workspace CLI.
+Opening one email in the side panel needs no AI at all: `meetings/google/mail_view.py` reads the thread straight from the Workspace CLI.
 
 ## Data & safety rules
 
@@ -88,7 +88,7 @@ Settings you can change later: the setup page (`/setup`, also under Settings →
   - *People*: per person, the decisions they wait on, the dependencies they own or block, their open actions and
     your next meetings together. Names are merged across spellings ("Priya R Nair" = "Priya Nair"); add
     `"people_aliases": {"Full Name": ["alias"]}` to `config.json` for the ones the rules miss.
-  Decisions and dependencies come from one AI call (`decisions.py`, part of Refresh, skipped when nothing changed).
+  Decisions and dependencies come from one AI call (`meetings/ai/decisions.py`, part of Refresh, skipped when nothing changed).
   The Prep tab of an upcoming meeting lists the same items for that meeting, with their live status.
 - **Sidebar**: Home, Meetings, Projects, Ask, Actions, search (⌘K), Settings and Refresh on the left. *Collapse* at the
   bottom (or ⌘\) shrinks it to icons. The calendar panel on the right collapses the same way (button at its bottom,
@@ -101,7 +101,7 @@ Settings you can change later: the setup page (`/setup`, also under Settings →
   columns: what's new and who is waiting on the left; emails (📎 = has attachments) and **Files** on the right.
   Files combines Drive documents, the attachments of those emails and documents linked inside them (Confluence, Jira,
   Google Docs, Figma, vendor docs…). Attachments are **pulled** to `<notes folder>/Attachments/<meeting>/`
-  (`attachments.py`: Claude downloads them read-only from Gmail; text is read on this computer: Word,
+  (`meetings/ai/attachments.py`: Claude downloads them read-only from Gmail; text is read on this computer: Word,
   PowerPoint, Excel, PDF, RTF/HTML; Gemini → Codex → Claude says what each file is, its key points and how relevant it
   is). A pulled file opens from this computer (green clip) and shows its summary; older ones have a **Pull** button. Gmail
   refuses files over 12 MB, which stay as a link to the email. Refresh pulls the last 3 days automatically
@@ -198,8 +198,8 @@ as Dropbox, OneDrive or Google Drive to keep copies off this computer).
 - **Settings → Backup**: last backup, *Back up now*, and the recent backups with *Restore missing data*. Restore only
   adds what is missing on this computer: missing files are copied, and missing lines are appended to the logs (ticks,
   owners, overrides, annotations, chat). Nothing is overwritten or deleted; a local file that differs is kept.
-- New computer / lost folder: install, then *Restore missing data* (or `python3 -I backup.py --restore <file>`) rebuilds it.
-- CLI: `backup.py --now | --force | --list | --verify FILE | --restore FILE`. `MEETINGS_BACKUP_HOURS=0` turns the
+- New computer / lost folder: install, then *Restore missing data* (or `python3 -X utf8 -I run.py backup.py --restore <file>`) rebuilds it.
+- CLI: `run.py backup.py --now | --force | --list | --verify FILE | --restore FILE`. `MEETINGS_BACKUP_HOURS=0` turns the
   automatic backup off; `MEETINGS_BACKUP_DIR` points it somewhere else.
 
 ## Meeting prep and web research
@@ -211,7 +211,7 @@ as Dropbox, OneDrive or Google Drive to keep copies off this computer).
   in `Digests/prep/` (email & Drive in `Digests/email/`); you get a notification when it is ready. Open the event in the
   dashboard to read it, or click *Prepare now* / *Prepare again*.
 - Each meeting page has a **Web** tab, internal first:
-  1. **Jira & Confluence** (`jira.py`): related issues and pages across *all* Jira projects and Confluence spaces
+  1. **Jira & Confluence** (`meetings/ai/jira.py`): related issues and pages across *all* Jira projects and Confluence spaces
      (Acme, e-commerce, Platform team, …), each with why it matters. Read-only Atlassian connector; `atlassian` in
      `config.json` holds the site. Runs with Haiku (~$0.25 per meeting), at most 6 meetings per sync; *Search again*
      reruns it. Saved in `Digests/jira/`.
@@ -222,7 +222,7 @@ as Dropbox, OneDrive or Google Drive to keep copies off this computer).
   Filled on Refresh for meetings of the last 3 days. Project pages show the same for all their meetings.
 - At the top of every **Web** tab: **Quick links** for each `tech_stack` technology the meeting or project mentions
   (website, developer docs, API reference, status page, changelog, support, GitHub/SDKs, admin console). Found once
-  on the web by `stack_links.py`, dead links dropped, saved in `Digests/research/_stack_links__*.json`.
+  on the web by `meetings/ai/stack_links.py`, dead links dropped, saved in `Digests/research/_stack_links__*.json`.
 - `meetings prep 48` prepares the next 48 hours now. Log: `~/Library/Logs/meeting-prep.log`.
 
 ## Your own actions
@@ -304,17 +304,17 @@ Two ways in, both read-only, checked in **Settings → Google Workspace access**
 
 How jobs use them (`google_source` = `auto`):
 - Jobs that need judgment (related email/docs/chat per meeting, project refresh) run **plan → gather → judge**
-  (`gather.py`): Gemini/Codex choose search terms, the CLI fetches everything, Gemini/Codex pick what matters by item id
+  (`meetings/google/gather.py`): Gemini/Codex choose search terms, the CLI fetches everything, Gemini/Codex pick what matters by item id
   (they never write a link: subjects, dates and URLs come from Google). Saved context records `source` (fetch, judge
   provider, how many Gmail searches needed approval).
 - Every remaining Claude job that asks for a Google connector tool also gets the matching read-only Workspace CLI tool
-  (`mcp__gws__<service>_<action>`, served by `gws_mcp.py` over `--mcp-config`) and is told to use it first; the
+  (`mcp__gws__<service>_<action>`, served by `meetings/google/gws_mcp.py` over `--mcp-config`) and is told to use it first; the
   connector stays available for the same request when the CLI fails, isn't signed in, or Gmail asks for approval.
 - **No AI at all** where nothing needs judgment (saves tokens): opening an email in the side panel
   (`gwscli gmail get_thread`, ~3 s), finding Gemini notes docs (`drive search_files`), reading a doc's text for
   import/transcripts (`drive read_file_content`) and the IT portfolio sheet (`sheets get_values`). Each falls back
   to the old Claude call only when the CLI is off, not signed in, or Gmail needs approval.
-- Meeting context (`enrich.py`) also searches **Google Chat** for related messages (CLI only; skipped without it).
+- Meeting context (`meetings/ai/enrich.py`) also searches **Google Chat** for related messages (CLI only; skipped without it).
 - Email attachments still download through the claude.ai Gmail connector (the CLI has no attachment download).
 
 **Settings → Google** shows who is signed in (*Sign in again* runs `gwscli auth login` and opens Google's sign-in page
@@ -326,7 +326,7 @@ are appended to `Digests/state/google.jsonl`.
 
 ## Background queue and AI budget
 
-Every job goes through one queue (`taskq.py`, run by the dashboard; the file `Digests/state/queue.jsonl` is
+Every job goes through one queue (`meetings/core/taskq.py`, run by the dashboard; the file `Digests/state/queue.jsonl` is
 append-only). The scripts still run on their own from the command line; the queue only decides **when**.
 
 | Priority | What | When |
@@ -337,7 +337,7 @@ append-only). The scripts still run on their own from the command line; the queu
 | **Background** (P3) | full project regroup (nightly 03:00), web research (Mon), stack links (Tue), full decisions pass (Fri) | when you've been away 10 min and the budget allows |
 
 - **Budget:** `config.json` → `"ai_budget": {"daily_codex_chars": 1500000, "daily_claude_usd": 3, "background_share": 0.3}`
-  (read from `usage.py`'s log). Over 70% → background waits; over 100% → normal work waits for tomorrow. What you
+  (read from `meetings/core/usage.py`'s log). Over 70% → background waits; over 100% → normal work waits for tomorrow. What you
   click always runs. Slots: `"ai_schedule": {"research.py --missing": [0, 3]}` (weekday 0 = Mon, hour; null = daily).
 - **Usage limits:** a job that fails on a provider's usage limit goes back in the queue until the limit lifts.
 - **Smaller jobs:** project grouping is incremental (only new meetings, a small prompt; the full regroup runs
@@ -422,14 +422,14 @@ then open http://localhost:8080.
 | `MEETING_DASH_PORT` / `PORT` | 8765 / 8080 | port |
 | `MEETING_ALLOWED_HOSTS` | – | extra Host names (`.run.app` = any subdomain) |
 | `MEETINGS_INSTANCE` | – | tick-log suffix (`cloud`) |
-| `MEETINGS_REFRESH_STEPS` | all | Refresh steps to run, e.g. `rollup.py` |
+| `MEETINGS_REFRESH_STEPS` | all | Refresh steps to run, e.g. `meetings/ai/rollup.py` |
 | `MEETING_LOG_DIR` | `~/Library/Logs` | refresh/job log folder |
 | `CODEX_BIN` / `AGY_BIN` / `CLAUDE_BIN` | Homebrew paths | CLI locations |
 
 ## Development
 
 See `CLAUDE.md` for the rules (append-only data, stdlib only, untrusted content, cost limits) and the layout.
-Shared job plumbing lives in `jobs.py`: one headless Claude call (`claude_json`, kills the whole process tree on a
+Shared job plumbing lives in `meetings/core/jobs.py`: one headless Claude call (`claude_json`, kills the whole process tree on a
 timeout), append-only result files (`write_new_json`, `newest_json`), locks, per-meeting batches with failure
 backoff and per-run caps (`run_batch`), safe links (`safe_url`) and background follow-up chains (`start_chain`).
 

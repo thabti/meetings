@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import chat  # noqa: E402
+from meetings.ask import chat  # noqa: E402
 
 
 class ChatPage(unittest.TestCase):

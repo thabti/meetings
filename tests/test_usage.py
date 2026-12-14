@@ -9,8 +9,8 @@ from contextlib import closing
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import jobs
-import usage
+from meetings.core import jobs
+from meetings.core import usage
 
 
 class UsageTests(unittest.TestCase):
@@ -69,7 +69,7 @@ class UsageTests(unittest.TestCase):
         self.assertEqual(usage.report()["totals"]["calls"], 1)
 
     def test_failed_claude_and_mcp(self):
-        import mcp_server
+        from meetings.web import mcp_server
         result = mock.Mock(returncode=1, stdout='{"result":"usage limit","total_cost_usd":0.05}')
         with mock.patch.object(jobs, "run_cli", return_value=result), self.assertRaises(RuntimeError):
             jobs.claude_json("prompt", {}, strict_mcp=True)

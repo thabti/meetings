@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 (2026-12-14)
+
+- The Python code is now one package, `meetings/`, grouped by what it does: `core` (paths, settings, AI calls, the
+  work queue), `store` (backups and the append-only stores), `sources` (Anarlog, Google Meet notes, the drop folder,
+  demo), `google`, `ai` (the AI jobs), `ask` (search, chat), `web` (dashboard, setup page, MCP) and `system` (service,
+  `meetings` command, uninstaller). The top folder keeps only the entry points: `server.py`, `service.py`,
+  `meetings.py`, `mcp_server.py` and `run.py`.
+- Every job runs as `run.py <name>` (e.g. `run.py enrich.py --missing`), by the same names as before, so work waiting
+  in the queue, background services of earlier versions and AI-app (MCP) settings keep working after an upgrade.
+- Upgrading from 1.0.x backs up with the installed version first, then switches; tested from 1.0.7.
+- New: docs/ARCHITECTURE.md; CLAUDE.md, the guide and the README updated for the new layout.
 ## 1.0.8 (2026-12-14)
 
 - Changing a meeting's projects: a pencil after the project chips (instead of "Projects ▾"), and a dashed
