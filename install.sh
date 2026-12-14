@@ -131,6 +131,16 @@ main() {
   fi
   PREV=""
   [ -L "$APP_HOME/app" ] && PREV=$(readlink "$APP_HOME/app" || true)
+  # upgrading: a fresh, verified backup with the version you have, before anything changes
+  if [ -n "$PREV" ] && [ -f "$APP_HOME/app/backup.py" ]; then
+    if [ "$DRY" = 1 ]; then
+      dry "\"$PY\" -X utf8 -I \"$APP_HOME/app/backup.py\" --now   (backup before upgrading)"
+    elif "$PY" -X utf8 -I "$APP_HOME/app/backup.py" --now >/dev/null 2>&1; then
+      info "backed up your notes before upgrading (Settings → Backup lists it)"
+    else
+      info "note: the backup before upgrading did not work; continuing (upgrades never touch your notes)"
+    fi
+  fi
   # switch the pointers (links this installer owns): the app version and the Python the jobs use
   run ln -sfn "versions/$NAME" "$APP_HOME/app"
   [ -n "$PREV" ] && info "previous version kept: $APP_HOME/$PREV (switch back: ln -sfn \"$PREV\" \"$APP_HOME/app\")"

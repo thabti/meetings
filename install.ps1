@@ -140,6 +140,11 @@ function Install-Meetings {
         if ($Existing) { DryNote "rename the old link $AppLink -> app.old-$Stamp" }
         DryNote "junction $AppLink -> $VDir"
     } else {
+        if ($Existing -and (Test-Path (Join-Path $AppLink 'backup.py'))) {   # upgrading: back up first
+            & $Py -X utf8 -I (Join-Path $AppLink 'backup.py') --now *> $null
+            if ($LASTEXITCODE -eq 0) { Info 'backed up your notes before upgrading (Settings > Backup lists it)' }
+            else { Info 'note: the backup before upgrading did not work; continuing (upgrades never touch your notes)' }
+        }
         if ($Existing) {
             $Prev = $Existing.Target
             Rename-Item -LiteralPath $AppLink -NewName "app.old-$Stamp"

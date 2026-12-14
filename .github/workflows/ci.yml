@@ -64,3 +64,24 @@ jobs:
         run: |
           for i in $(seq 1 30); do curl -fsS http://localhost:8775/api/version && exit 0; sleep 2; done
           echo "dashboard did not start"; exit 1
+      - name: Uninstall without a terminal keeps everything (macOS / Linux)
+        if: runner.os != 'Windows'
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}/meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}/meetings-notes
+        shell: bash
+        run: |
+          sh "$MEETINGS_HOME/app/uninstall.sh" < /dev/null
+          test -d "$MEETINGS_HOME/app" && test -d "$MEETING_NOTES_DIR/Inbox" && echo "kept everything"
+      - name: Uninstall without a terminal keeps everything (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}\meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}\meetings-notes
+          MEETINGS_KEEP_ALL: "1"
+        run: |
+          & "$env:MEETINGS_HOME\app\uninstall.ps1"
+          if (-not (Test-Path "$env:MEETING_NOTES_DIR\Inbox")) { throw "notes folder was removed" }
+          if (-not (Test-Path "$env:MEETINGS_HOME\app")) { throw "app folder was removed" }
+          "kept everything"

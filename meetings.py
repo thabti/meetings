@@ -7,7 +7,8 @@
     meetings open [setup]      open the dashboard (or the setup page) in the browser
     meetings logs [-n 40] [-f] the last lines of the logs (-f: keep following)
     meetings upgrade           download and install the newest version (keeps your notes and settings)
-    meetings uninstall         unregister the background jobs; prints the folders you may delete yourself
+    meetings uninstall         stop the background jobs, offer a backup, then ask what to remove (keeps everything
+                               by default; --keep-all: only stop the jobs; --dry-run: only show what would happen)
     meetings version           the installed version and where it came from
 
 Installed as ~/.local/bin/meetings (macOS/Linux) or %LOCALAPPDATA%\\Meetings\\bin\\meetings.cmd (Windows), which run
@@ -168,7 +169,11 @@ def main(argv=None):
         logs(n, follow="-f" in argv)
     elif cmd == "upgrade":
         return upgrade(dry)
-    elif cmd in ("install", "uninstall"):
+    elif cmd == "uninstall":
+        import uninstaller
+        flags = ["--dry-run"] if dry else []
+        return uninstaller.run(argv, service_uninstall=lambda: service.main(["uninstall", *flags, "--app-dir", HERE]))
+    elif cmd == "install":
         extra = ["--app-dir", HERE]
         link = os.path.join(paths.APP_HOME, "python")  # the interpreter link the installer made (macOS/Linux)
         if cmd == "install" and "--python" not in argv and os.path.exists(link) and paths.PLATFORM != "windows":

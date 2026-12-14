@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Backups of all meeting data to iCloud Drive, and restore from them. Local first: the notes folder on this Mac is
-the working copy; backups are written to the iCloud Drive folder (also on this Mac), so they work offline and macOS
-uploads them when it is online.
+"""Backups of all meeting data, and restore from them. Local first: the notes folder is the working copy; backups go to
+the backup folder (MEETINGS_BACKUP_DIR, config "backup_dir", iCloud Drive on a Mac that has it, else "Meetings Backups"
+next to the notes folder). Point it at a synced folder (Dropbox, OneDrive, Google Drive) to keep copies off this computer.
 
 Usage: backup.py --now            back up now (skipped when nothing changed since the last backup)
        backup.py --force          back up even if nothing changed
@@ -12,7 +12,7 @@ Usage: backup.py --now            back up now (skipped when nothing changed sinc
 A backup is one file: <iCloud Drive or next to the notes folder>/Meetings Backups/meeting-notes-<YYYYmmdd-HHMMSS>.tar.gz containing
   Meeting-Notes/...      every file of the notes folder (notes, summaries, actions, projects, logs, transcripts…)
   app/config.json        your settings (projects, hidden titles, AI order)
-  manifest.json          when, from which Mac, and every file with its size and sha256
+  manifest.json          when, from which computer, and every file with its size and sha256
 Backups are never changed or deleted by this script. Restore only adds what is missing locally: missing files are
 copied, and lines missing from the append-only logs (*.jsonl: ticks, owners, overrides, annotations, chat) are
 appended. A file that exists locally with different content is left alone and reported.
@@ -35,8 +35,18 @@ import paths  # noqa: E402
 
 ROOT = digest.ROOT
 ICLOUD = os.path.expanduser("~/Library/Mobile Documents/com~apple~CloudDocs")  # macOS: iCloud Drive when it is on
-DEST = os.environ.get("MEETINGS_BACKUP_DIR") or (os.path.join(ICLOUD, "Meetings Backups") if os.path.isdir(ICLOUD)
-                                                  else os.path.join(os.path.dirname(paths.NOTES), "Meetings Backups"))
+
+
+def _dest():
+    import config
+    chosen = os.environ.get("MEETINGS_BACKUP_DIR") or str(config.CFG.get("backup_dir") or "")
+    if chosen:
+        return os.path.abspath(os.path.expanduser(chosen))
+    return (os.path.join(ICLOUD, "Meetings Backups") if os.path.isdir(ICLOUD)
+            else os.path.join(os.path.dirname(paths.NOTES), "Meetings Backups"))
+
+
+DEST = _dest()
 CONFIG = paths.CONFIG
 LOG = os.path.join(ROOT, "Digests", "state", "backups.jsonl")  # local record of backups made (not part of the fingerprint)
 SKIP = re.compile(r"(^|/)(\.DS_Store|\.lock|\.[^/]*\.lock)$|\.partial$")
@@ -81,7 +91,11 @@ def _summary(files):
 
 
 def available():
-    return os.path.isdir(ICLOUD) or bool(os.environ.get("MEETINGS_BACKUP_DIR"))
+    """The backup folder exists or can be created (every system; no iCloud needed)."""
+    d = DEST
+    while d and not os.path.exists(d):
+        d = os.path.dirname(d) if os.path.dirname(d) != d else ""
+    return bool(d) and os.access(d, os.W_OK)
 
 
 def _log_rows():
@@ -95,7 +109,7 @@ def _log_rows():
 def backup(force=False):
     """Write a new backup file; returns a dict describing it (or why it was skipped)."""
     if not available():
-        return {"ok": False, "error": "iCloud Drive is not set up on this Mac (System Settings → Apple ID → iCloud → iCloud Drive)."}
+        return {"ok": False, "error": f"Can't write to the backup folder {DEST}. Choose another one (config \"backup_dir\")."}
     m = manifest()
     last = (_log_rows() or [{}])[-1]
     if not force and last.get("fingerprint") == m["fingerprint"] and os.path.exists(os.path.join(DEST, last.get("file", ""))):
@@ -146,7 +160,10 @@ def _ensure_local(path):
         return True
     ph = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".icloud")
     if os.path.exists(ph):
-        subprocess.run(["brctl", "download", path], capture_output=True, timeout=30)
+        try:   # macOS iCloud only
+            subprocess.run(["brctl", "download", path], capture_output=True, timeout=30)
+        except (OSError, subprocess.SubprocessError):
+            return False
         for _ in range(60):
             if os.path.exists(path):
                 return True
@@ -271,7 +288,9 @@ if __name__ == "__main__":
     if not a or a[0] in ("-h", "--help"):
         sys.exit(__doc__)
     if a[0] in ("--now", "--force"):
-        print(json.dumps(backup(force=a[0] == "--force"), indent=1))
+        r = backup(force=a[0] == "--force")
+        print(json.dumps(r, indent=1))
+        sys.exit(0 if r.get("ok") else 1)
     elif a[0] == "--list":
         for r in list_backups():
             print(r["file"], r.get("bytes", "in iCloud"), (r.get("counts") or {}).get("files", ""), r.get("host", ""))

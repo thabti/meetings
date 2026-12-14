@@ -1684,7 +1684,7 @@ BACKUP = {"running": False, "last": None}
 
 
 def run_backup(force=False):
-    """One backup to iCloud Drive (skipped when nothing changed). Local first: works offline; macOS uploads later."""
+    """One backup to the backup folder (skipped when nothing changed). Local first: works offline."""
     if BACKUP["running"]:
         return {"ok": False, "error": "a backup is already running"}
     BACKUP["running"] = True

@@ -250,6 +250,13 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
           <button type="button" class="link" id="ddReset" style="margin-top:4px">Use the default</button>
         </div>
         <div class="field">
+          <label for="backupDir">Backups folder</label>
+          <p class="hint" id="bdHint">A verified backup of everything is saved here every 3 hours when something changed. Pick a synced
+            folder (iCloud Drive, Dropbox, OneDrive, Google Drive) to keep copies off this computer.</p>
+          <input type="text" id="backupDir" name="backup_dir" spellcheck="false" autocapitalize="off" maxlength="1024" aria-describedby="bdHint bdErr">
+          <div class="ferr" id="bdErr" aria-live="polite"></div>
+        </div>
+        <div class="field">
           <span class="flabel" id="tzLbl">Time zone</span>
           <div class="ro" aria-labelledby="tzLbl" id="tz">…</div>
           <p class="hint" style="margin-top:4px">From this computer's settings.</p>
@@ -493,6 +500,7 @@ function fill() {
   // You
   if (!touched.me) $('#me').value = set.me || '';
   if (!touched.dataDir) $('#dataDir').value = set.data_dir || s.notes.path;
+  if (!touched.backupDir) $('#backupDir').value = set.backup_dir || s.backups?.path || '';
   $('#tz').textContent = s.timezone || 'Unknown';
   // Sources
   const an = s.anarlog || {};
@@ -520,23 +528,25 @@ function fill() {
 function pill(sel, [text, kind]) { const el = $(sel); el.textContent = text; el.className = 'pill' + (kind ? ' ' + kind : ''); }
 
 /* ---------- step 2: you ---------- */
-['me', 'dataDir'].forEach(id => $('#' + id).addEventListener('input', () => { touched[id] = true; $('#' + id).removeAttribute('aria-invalid'); }));
+['me', 'dataDir', 'backupDir'].forEach(id => $('#' + id).addEventListener('input', () => { touched[id] = true; $('#' + id).removeAttribute('aria-invalid'); }));
 $('#ddReset').addEventListener('click', () => { $('#dataDir').value = ST?.defaults?.data_dir || ''; touched.dataDir = true; $('#dataDir').focus(); });
 $('#youForm').addEventListener('submit', e => { e.preventDefault(); next(); });
 async function saveYou() {
-  const me = $('#me').value.trim(), dd = $('#dataDir').value.trim();
-  $('#meErr').textContent = ''; $('#ddErr').textContent = '';
+  const me = $('#me').value.trim(), dd = $('#dataDir').value.trim(), bd = $('#backupDir').value.trim();
+  $('#meErr').textContent = ''; $('#ddErr').textContent = ''; $('#bdErr').textContent = '';
   if (!me) { $('#meErr').textContent = 'Please enter your name.'; $('#me').setAttribute('aria-invalid', 'true'); $('#me').focus(); return false; }
   const body = {me};
   const cur = ST?.settings?.data_dir || ST?.notes?.path || '';
   if (dd && dd !== cur) body.data_dir = dd;
+  if (bd && bd !== (ST?.settings?.backup_dir || ST?.backups?.path || '')) body.backup_dir = bd;
   msg('#youMsg', 'Saving…', 'info');
   const r = await api('/api/setup/config', body);
   if (!r.ok) {
     const e = r.data.errors || {};
     if (e.me) { $('#meErr').textContent = e.me; $('#me').setAttribute('aria-invalid', 'true'); }
     if (e.data_dir) { $('#ddErr').textContent = e.data_dir; $('#dataDir').setAttribute('aria-invalid', 'true'); }
-    msg('#youMsg', e.me || e.data_dir ? 'Please fix the field above.' : errText(r.data), 'err');
+    if (e.backup_dir) { $('#bdErr').textContent = e.backup_dir; $('#backupDir').setAttribute('aria-invalid', 'true'); }
+    msg('#youMsg', e.me || e.data_dir || e.backup_dir ? 'Please fix the field above.' : errText(r.data), 'err');
     return false;
   }
   afterSave(r.data);

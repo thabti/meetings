@@ -4329,7 +4329,7 @@ document.addEventListener('pointerdown', () => {
   if (!installed() || !('Notification' in window) || Notification.permission !== 'default' || pref('badgeMode', 'actions') === 'off' || pref('badgeAsked', '')) return;
   setPref('badgeAsked', '1'); Notification.requestPermission().then(() => render()).catch(() => {});
 }, {capture: true});
-/* backups to iCloud Drive */
+/* backups (backup.py): iCloud Drive on a Mac that has it, else next to the notes folder, or config backup_dir */
 let BK = null;
 async function loadBackups() { try { BK = await (await fetch('/api/backups')).json(); } catch { BK = {error: true}; } if (S.tab === 'settings') render(); }
 const kb = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.round(n / 1e3) + ' KB';
@@ -4339,16 +4339,16 @@ function backupSection() {
   const last = BK.last, res = BK.result;
   const lastTxt = last ? `${ago(last.ts)} · ${last.files} files · ${kb(last.bytes)} · ${last.verified ? '<span style="color:var(--green)">verified ✓</span>' : '<span style="color:var(--amber)">not verified</span>'}` : 'No backup yet';
   const list = (BK.backups || []).slice(0, 8).map(b => `<div class="bkrow"><span class="bd">${fmt(new Date(b.created), {month: 'short', day: 'numeric'})} ${new Date(b.created).toTimeString().slice(0, 5)}</span>
-      <span class="muted">${b.downloaded ? `${(b.counts || {}).files || '?'} files · ${kb(b.bytes || 0)}${b.host ? ' · ' + esc(b.host) : ''}` : 'in iCloud (downloads when needed)'}</span>
+      <span class="muted">${b.downloaded ? `${(b.counts || {}).files || '?'} files · ${kb(b.bytes || 0)}${b.host ? ' · ' + esc(b.host) : ''}` : 'in the cloud folder (downloads when needed)'}</span>
       <button class="more" data-restore="${esc(b.file)}">Restore missing data</button></div>`).join('');
-  return `<section class="setsec"><p class="label">Backup · iCloud Drive</p>
-    ${!BK.available ? row('iCloud Drive', 'Not set up on this Mac. Turn it on in System Settings → Apple ID → iCloud → iCloud Drive.', '') : ''}
-    ${row('Last backup', `${BK.every_hours > 0 ? `Automatic every ${BK.every_hours} hours when something changed.` : 'Automatic backups are off (MEETINGS_BACKUP_HOURS=0).'} Works offline: saved on this Mac first, macOS uploads it to iCloud when online.`,
+  return `<section class="setsec"><p class="label">Backup</p>
+    ${!BK.available ? row('Backup folder', 'Meetings can\'t write to the backup folder. Choose another one in Settings → Setup (Backups folder).', '') : ''}
+    ${row('Last backup', `${BK.every_hours > 0 ? `Automatic every ${BK.every_hours} hours when something changed.` : 'Automatic backups are off (MEETINGS_BACKUP_HOURS=0).'} Works offline. Tip: choose a synced folder (iCloud Drive, Dropbox, OneDrive, Google Drive) to keep copies off this computer.`,
       `<div>${lastTxt}</div><button class="btn2" data-backup ${BK.running ? 'disabled' : ''} style="margin-top:6px">${BK.running ? 'Backing up…' : 'Back up now'}</button>`)}
     ${res && (res.error || res.skipped) ? `<div class="bkmsg ${res.error ? 'err' : ''}">${esc(res.error || ('Up to date: ' + res.reason + '.'))}</div>` : ''}
     ${S.restoreRep ? `<div class="bkmsg ${S.restoreRep.ok ? '' : 'err'}">${esc(S.restoreRep.ok ? 'Restored from ' + S.restoreRep.file + ': ' + S.restoreRep.summary + '.' : S.restoreRep.error)}</div>` : ''}
-    ${row('Where', `<code>${esc(BK.dir.replace(/^\/Users\/[^/]+/, '~'))}</code><br>One file per backup with every note, summary, action, project setting, log and <code>config.json</code>. Backups are never changed or deleted.`, '')}
-    ${list ? `<div class="bklist">${list}</div><p class="muted small" style="margin:8px 0 0">Restore only adds what is missing here (files and log lines). It never overwrites or deletes anything on this Mac.</p>` : ''}
+    ${row('Where', `<code>${esc(BK.dir.replace(/^(\/Users|\/home)\/[^/]+/, '~'))}</code><br>One file per backup with every note, summary, action, project setting, log and <code>config.json</code>. Backups are never changed or deleted.`, '')}
+    ${list ? `<div class="bklist">${list}</div><p class="muted small" style="margin:8px 0 0">Restore only adds what is missing here (files and log lines). It never overwrites or deletes anything here.</p>` : ''}
   </section>`;
 }
 const usageCache = {}, usagePending = new Set(), usageFailed = new Set();

@@ -43,7 +43,7 @@ Meetings collects every meeting into **one place you can trust**:
 | 🤖 **Works with your AI** | Claude Code, Codex or Gemini, in the order you choose, with a daily budget so costs never surprise you. |
 | 🔌 **Talks to your AI apps** | A built-in MCP server: ask Claude Code or Codex about your meetings, or have them tick off actions. |
 | 📴 **Offline-first** | Opens instantly, works without internet, queues changes until you're back. Installable as a desktop app. |
-| 💾 **Safe by design** | Append-only: nothing is ever overwritten or deleted. Automatic verified backups. |
+| 💾 **Safe by design** | Append-only: nothing is ever overwritten or deleted. Automatic verified backups, also before every upgrade. |
 
 ## 📸 A closer look
 
@@ -139,39 +139,54 @@ meetings status     # running? where are the notes, settings and logs
 meetings open       # open the dashboard
 meetings stop | start | restart
 meetings upgrade
-meetings uninstall  # removes the background service; your notes stay
+meetings uninstall  # guided: backup first, then asks what to remove (keeps everything by default)
 ```
 
+## 💾 Backups
+
+Every 3 hours (when something changed) Meetings writes one verified archive of everything: notes, summaries, actions,
+projects, logs and your settings. They go to **Meetings Backups** next to your notes folder (iCloud Drive on a Mac that
+uses it). Choose another folder in setup; a synced folder (Dropbox, OneDrive, Google Drive) keeps copies off this
+computer. Upgrades take a backup first. **Settings → Backup** shows them, makes one now, and restores: a restore only
+adds what is missing, it never overwrites.
+
 ## 🧹 Uninstall
-
-Meetings never deletes your files, and neither does its uninstaller. Removing it takes three steps:
-
-**1. Stop the background service**
 
 ```sh
 meetings uninstall
 ```
 
-This unregisters the background jobs (launchd on macOS, the systemd user service on Linux, Task Scheduler on
-Windows) and prints the folders below. If the `meetings` command is gone, run the uninstaller directly:
+It stops the background service, then walks you through the rest:
+
+```text
+What Meetings has on this computer:
+  • App, settings and old versions: 48.2 MB  ~/Library/Application Support/Meetings
+  • Logs and cache: 3.1 MB
+  • The `meetings` command
+  • Your notes: 1.2 GB, 214 notes  ~/Documents/Meetings
+  • Your backups: 312.0 MB, 9 backups in ~/Documents/Meetings Backups
+
+Everything is kept unless you say otherwise.
+Remove app, settings and old versions? [y/N]
+...
+Make a fresh backup of your notes first? [Y/n]
+```
+
+- 🛟 **Keeps everything by default.** Every question defaults to "keep".
+- 💾 **Backs up first.** It offers a fresh, verified backup before removing anything. Removing your notes always makes
+  one first; if your backups are being removed too, that last backup goes to your Desktop instead.
+- ✍️ **Your notes and backups need a typed confirmation** (`delete my notes`, `delete backups`).
+- 🧷 **Only its own files.** It never touches your home or Documents folder, only removes a notes folder that looks
+  like one, and from the backups folder only the backup files (anything else you put there stays).
+- `meetings uninstall --keep-all` only stops the service; `--dry-run` shows what would happen.
+
+If the `meetings` command is gone, run the uninstaller directly:
 `sh ~/Library/Application\ Support/Meetings/app/uninstall.sh` (macOS), `sh ~/.local/share/meetings/app/uninstall.sh`
 (Linux) or `& "$env:LOCALAPPDATA\Meetings\app\uninstall.ps1"` (Windows PowerShell).
 
-**2. Remove the desktop app** (if you installed it): in the app window, **⋮ → Uninstall Meetings** (Chrome/Edge), or
-right-click it in the Dock / Start menu. If you added Meetings to Claude Code: `claude mcp remove meetings`.
-
-**3. Delete the folders yourself** once you're sure. Back up your notes first if you want to keep them.
-
-| | macOS | Linux | Windows |
-|---|---|---|---|
-| App, settings, versions | `~/Library/Application Support/Meetings` | `~/.local/share/meetings` | `%LOCALAPPDATA%\Meetings` |
-| `meetings` command | `~/.local/bin/meetings` | `~/.local/bin/meetings` | `%LOCALAPPDATA%\Meetings\bin` (also remove it from your user PATH) |
-| Logs | `~/Library/Logs/Meetings` | `~/.local/state/meetings` | inside `%LOCALAPPDATA%\Meetings` |
-| Cache | `~/Library/Caches/Meetings` | `~/.cache/meetings` | inside `%LOCALAPPDATA%\Meetings` |
-| ⚠️ **Your notes** | `~/Documents/Meetings` | `~/Documents/Meetings` | `Documents\Meetings` |
-
-uv and its Python stay installed (other tools may use them); remove them with `uv python uninstall 3.12` and by
-deleting `~/.local/bin/uv` if you no longer need them.
+Also remove the desktop app if you installed it (in its window: **⋮ → Uninstall Meetings**), and, if you added it to
+Claude Code, `claude mcp remove meetings`. uv and its Python stay installed for other tools; `uv python uninstall 3.12`
+removes that Python.
 
 ## 📚 Learn more
 

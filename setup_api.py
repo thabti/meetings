@@ -42,7 +42,7 @@ TOOLS = {
 SOFFICE_EXTRA = ("/Applications/LibreOffice.app/Contents/MacOS/soffice", "/opt/homebrew/bin/soffice",
                  r"C:\Program Files\LibreOffice\program\soffice.exe")
 GOOGLE_SOURCES = ("auto", "gwscli", "connectors")
-KEYS = ("me", "data_dir", "ignored_calendars", "llm_order", "google_source", "tech_stack", "port", "watch_folder",
+KEYS = ("me", "data_dir", "backup_dir", "ignored_calendars", "llm_order", "google_source", "tech_stack", "port", "watch_folder",
         "hide_demo", "timezone")
 RESTART_KEYS = ("data_dir", "port")
 CACHE_S = 60
@@ -157,6 +157,9 @@ def _apply_live(cfg):
     llm = sys.modules.get("llm")
     if llm is not None and not os.environ.get("MEETINGS_LLM_ORDER") and cfg.get("llm_order"):
         llm.ORDER[:] = [p for p in str(cfg["llm_order"]).split(",") if p in PROVIDERS]
+    bk = sys.modules.get("backup")
+    if bk is not None:
+        bk.DEST = bk._dest()   # a new backups folder is used from the next backup on
 
 
 # ---------- validation ----------
@@ -259,6 +262,7 @@ def _google_source(v):
 VALIDATORS = {
     "me": lambda v: _text(v, "Name", 120),
     "data_dir": lambda v: _folder(v, "Notes folder"),
+    "backup_dir": lambda v: _folder(v, "Backups folder", allow_empty=True),
     "ignored_calendars": lambda v: _list(v, "ignored_calendars", 50, 200),
     "llm_order": _llm_order,
     "google_source": _google_source,
@@ -452,6 +456,7 @@ def status(query=None):
         "python_ok": sys.version_info >= (3, 12),
         "app_home": _place(paths.APP_HOME),
         "notes": _place(paths.NOTES),
+        "backups": _place(__import__("backup").DEST),
         "config": dict(_place(paths.CONFIG), error=err),
         "configured": bool(cfg.get("me")) and os.path.exists(paths.CONFIG),
         "setup_done": bool(cfg.get("setup_done")),

@@ -33,7 +33,7 @@ a timeline, search, chat and an MCP server. Read README.md for features and setu
 ## Layout
 | Area | Files |
 |---|---|
-| Platform | `paths.py` (where things live per OS), `compat.py` (locks, stop a process tree, open/notify), `service.py` + `meetings.py` (background service and CLI), `install.sh` / `install.ps1` (one-line installers) |
+| Platform | `paths.py` (where things live per OS), `compat.py` (locks, stop a process tree, open/notify), `service.py` + `meetings.py` (background service and CLI), `uninstaller.py` (guided uninstall: backup first, typed confirmation for notes/backups, removes only its own files), `install.sh` / `install.ps1` (one-line installers) |
 | First run | `setup_api.py` + `ui/setup.html` (setup wizard at /setup), `cli_login.py` (sign in to Claude Code / Codex from the page; status only, never e-mails), `demo.py` (fictional demo meetings), `watch_folder.py` (drop folder importer) |
 | Shared job plumbing | `jobs.py` (Claude CLI calls, digest files, locks, batches, arg parsing, URL safety, follow-up chains) |
 | Work queue | `taskq.py` (priorities P0–P3, debounce, daily AI budget, weekly background slots; run by `server.queue_runner`) |
