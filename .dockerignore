@@ -1,0 +1,16 @@
+# personal / machine-specific: never in the image
+.env
+.env.*
+!.env.example
+config.json
+exported.tsv
+*.lock
+.git
+__pycache__/
+notifier/
+schemas/
+brand/Meetings.iconset/
+brand/*.icns
+launchd/
+port80/
+.DS_Store

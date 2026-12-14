@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Backups of all meeting data to iCloud Drive, and restore from them. Local first: the notes folder on this Mac is
+the working copy; backups are written to the iCloud Drive folder (also on this Mac), so they work offline and macOS
+uploads them when it is online.
+
+Usage: backup.py --now            back up now (skipped when nothing changed since the last backup)
+       backup.py --force          back up even if nothing changed
+       backup.py --list           list backups
+       backup.py --verify FILE    check a backup against its manifest
+       backup.py --restore FILE   restore MISSING data from a backup (never overwrites or deletes anything)
+
+A backup is one file: <iCloud Drive or next to the notes folder>/Meetings Backups/meeting-notes-<YYYYmmdd-HHMMSS>.tar.gz containing
+  Meeting-Notes/...      every file of the notes folder (notes, summaries, actions, projects, logs, transcripts…)
+  app/config.json        your settings (projects, hidden titles, AI order)
+  manifest.json          when, from which Mac, and every file with its size and sha256
+Backups are never changed or deleted by this script. Restore only adds what is missing locally: missing files are
+copied, and lines missing from the append-only logs (*.jsonl: ticks, owners, overrides, annotations, chat) are
+appended. A file that exists locally with different content is left alone and reported.
+"""
+import datetime as dt
+import hashlib
+import io
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+import tarfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import digest  # noqa: E402
+import paths  # noqa: E402
+
+ROOT = digest.ROOT
+ICLOUD = os.path.expanduser("~/Library/Mobile Documents/com~apple~CloudDocs")  # macOS: iCloud Drive when it is on
+DEST = os.environ.get("MEETINGS_BACKUP_DIR") or (os.path.join(ICLOUD, "Meetings Backups") if os.path.isdir(ICLOUD)
+                                                  else os.path.join(os.path.dirname(paths.NOTES), "Meetings Backups"))
+CONFIG = paths.CONFIG
+LOG = os.path.join(ROOT, "Digests", "state", "backups.jsonl")  # local record of backups made (not part of the fingerprint)
+SKIP = re.compile(r"(^|/)(\.DS_Store|\.lock|\.[^/]*\.lock)$|\.partial$")
+NAME = re.compile(r"^meeting-notes-(\d{8}-\d{6})\.tar\.gz$")
+
+
+def _files():
+    """(archive path, local path) for everything we back up."""
+    out = []
+    for dirpath, _, files in os.walk(ROOT):
+        for f in sorted(files):
+            p = os.path.join(dirpath, f)
+            rel = os.path.relpath(p, ROOT).replace(os.sep, "/")
+            if not SKIP.search(rel) and os.path.isfile(p):
+                out.append(("Meeting-Notes/" + rel, p))
+    if os.path.isfile(CONFIG):
+        out.append(("app/config.json", CONFIG))
+    return sorted(out)
+
+
+def _sha(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 16), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def manifest():
+    return _summary([{"path": a, "size": os.path.getsize(p), "sha256": _sha(p)} for a, p in _files()])
+
+
+def _summary(files):
+    fp = hashlib.sha256("\n".join(f"{f['path']} {f['sha256']}" for f in files
+                                  if not f["path"].endswith("Digests/state/backups.jsonl")).encode()).hexdigest()
+    return {"format": 1, "created": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+            "host": socket.gethostname().split(".")[0], "root": ROOT, "fingerprint": fp,
+            "counts": {"files": len(files), "notes": sum(f["path"].startswith(("Meeting-Notes/Inbox/", "Meeting-Notes/Reviewed/"))
+                                                        and f["path"].endswith(".md") for f in files),
+                       "bytes": sum(f["size"] for f in files)},
+            "files": files}
+
+
+def available():
+    return os.path.isdir(ICLOUD) or bool(os.environ.get("MEETINGS_BACKUP_DIR"))
+
+
+def _log_rows():
+    try:
+        with open(LOG, encoding="utf-8") as f:
+            return [json.loads(x) for x in f if x.strip()]
+    except (OSError, ValueError):
+        return []
+
+
+def backup(force=False):
+    """Write a new backup file; returns a dict describing it (or why it was skipped)."""
+    if not available():
+        return {"ok": False, "error": "iCloud Drive is not set up on this Mac (System Settings → Apple ID → iCloud → iCloud Drive)."}
+    m = manifest()
+    last = (_log_rows() or [{}])[-1]
+    if not force and last.get("fingerprint") == m["fingerprint"] and os.path.exists(os.path.join(DEST, last.get("file", ""))):
+        return {"ok": True, "skipped": True, "reason": "nothing changed since the last backup", "file": last.get("file")}
+    os.makedirs(DEST, exist_ok=True)
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    name = f"meeting-notes-{stamp}.tar.gz"
+    final = os.path.join(DEST, name)
+    if os.path.exists(final):
+        return {"ok": False, "error": "a backup with this time already exists"}
+    tmp = final + ".partial"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz") as tar:
+        # manifest.json first (quick to read for the backup list), then each file read ONCE: archived and hashed from
+        # the same bytes; manifest-final.json at the end records exactly what was archived, so a log line appended
+        # after the first manifest was made can't fail verification
+        b = json.dumps(m, ensure_ascii=False, indent=1).encode()
+        ti = tarfile.TarInfo("manifest.json"); ti.size = len(b); ti.mtime = int(dt.datetime.now().timestamp())
+        tar.addfile(ti, io.BytesIO(b))
+        files = []
+        for a, p in _files():
+            try:
+                with open(p, "rb") as f:
+                    data = f.read()
+                ti = tar.gettarinfo(p, arcname=a)
+            except OSError:
+                continue   # vanished or unreadable since the listing
+            ti.size = len(data)
+            tar.addfile(ti, io.BytesIO(data))
+            files.append({"path": a, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+        m = {**_summary(files), "created": m["created"]}
+        b = json.dumps(m, ensure_ascii=False, indent=1).encode()
+        ti = tarfile.TarInfo("manifest-final.json"); ti.size = len(b); ti.mtime = int(dt.datetime.now().timestamp())
+        tar.addfile(ti, io.BytesIO(b))
+    os.rename(tmp, final)  # final did not exist; the backup appears complete or not at all
+    v = verify(final)
+    row = {"file": name, "fingerprint": m["fingerprint"], "files": m["counts"]["files"], "bytes": os.path.getsize(final),
+           "verified": v["ok"], "ts": m["created"]}
+    os.makedirs(os.path.dirname(LOG), exist_ok=True)
+    with open(LOG, "a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return {"ok": v["ok"], **row, "path": final, **({} if v["ok"] else {"error": v.get("error")})}
+
+
+def _ensure_local(path):
+    """iCloud may keep only a placeholder (.name.icloud) when 'Optimize Mac Storage' is on: ask macOS to download it."""
+    if os.path.exists(path):
+        return True
+    ph = os.path.join(os.path.dirname(path), "." + os.path.basename(path) + ".icloud")
+    if os.path.exists(ph):
+        subprocess.run(["brctl", "download", path], capture_output=True, timeout=30)
+        for _ in range(60):
+            if os.path.exists(path):
+                return True
+            import time
+            time.sleep(1)
+    return os.path.exists(path)
+
+
+def _resolve(name):
+    base = os.path.basename(str(name))
+    if not NAME.match(base):
+        raise ValueError("not a backup file name")
+    return os.path.join(DEST, base)
+
+
+def read_manifest(path):
+    with tarfile.open(path, "r:gz") as tar:
+        return json.load(tar.extractfile("manifest.json"))
+
+
+def verify(path):
+    try:
+        path = path if os.path.isabs(path) else _resolve(path)
+        if not _ensure_local(path):
+            return {"ok": False, "error": "the backup is in iCloud but not downloaded yet (needs internet)"}
+        with tarfile.open(path, "r:gz") as tar:   # one pass over the archive
+            got, manifests = {}, {}
+            for ti in tar:
+                if not ti.isfile():
+                    continue
+                data = tar.extractfile(ti).read()
+                if ti.name in ("manifest.json", "manifest-final.json"):
+                    manifests[ti.name] = json.loads(data)
+                else:
+                    got[ti.name] = hashlib.sha256(data).hexdigest()
+            m = manifests.get("manifest-final.json") or manifests["manifest.json"]   # older backups: only the first
+            bad = sum(got.get(f["path"]) != f["sha256"] for f in m["files"])
+        return {"ok": bad == 0, "files": len(m["files"]), "bad": bad, **({"error": f"{bad} files do not match"} if bad else {})}
+    except (OSError, KeyError, ValueError, tarfile.TarError) as ex:
+        return {"ok": False, "error": str(ex)}
+
+
+def list_backups():
+    out = []
+    if not os.path.isdir(DEST):
+        return out
+    for f in os.listdir(DEST):
+        local = NAME.match(f)
+        cloud = re.match(r"^\.(meeting-notes-\d{8}-\d{6}\.tar\.gz)\.icloud$", f)
+        if not (local or cloud):
+            continue
+        name = local.group(0) if local else cloud.group(1)
+        stamp = NAME.match(name).group(1)
+        row = {"file": name, "created": dt.datetime.strptime(stamp, "%Y%m%d-%H%M%S").astimezone().isoformat(timespec="seconds"),
+               "downloaded": bool(local)}
+        if local:
+            p = os.path.join(DEST, name)
+            row["bytes"] = os.path.getsize(p)
+            try:
+                m = read_manifest(p)
+                row.update({"host": m.get("host"), "counts": m.get("counts")})
+            except (OSError, KeyError, ValueError, tarfile.TarError):
+                row["error"] = "unreadable"
+        out.append(row)
+    return sorted(out, key=lambda r: r["file"], reverse=True)
+
+
+def status():
+    rows = _log_rows()
+    last = rows[-1] if rows else None
+    return {"available": available(), "dir": DEST, "last": last, "backups": list_backups()[:30]}
+
+
+def restore(name):
+    """Add what is missing locally from a backup. Never overwrites or deletes."""
+    path = _resolve(name)
+    if not _ensure_local(path):
+        return {"ok": False, "error": "the backup is in iCloud but not downloaded yet (needs internet)"}
+    rep = {"ok": True, "file": os.path.basename(path), "added_files": [], "appended_lines": {}, "kept_local": []}
+    with tarfile.open(path, "r:gz") as tar:
+        names = set(tar.getnames())   # newer backups also record exactly what was archived, at the end
+        m = json.load(tar.extractfile("manifest-final.json" if "manifest-final.json" in names else "manifest.json"))
+        for f in m["files"]:
+            a = f["path"]
+            if a.startswith("Meeting-Notes/"):
+                rel = a[len("Meeting-Notes/"):]
+                dst = os.path.normpath(os.path.join(ROOT, rel))
+                if not dst.startswith(os.path.normpath(ROOT) + os.sep):
+                    continue  # never write outside the notes folder
+            elif a == "app/config.json":
+                dst = CONFIG
+            else:
+                continue
+            data = tar.extractfile(a).read()
+            if hashlib.sha256(data).hexdigest() != f["sha256"]:
+                rep["kept_local"].append(f"{a} (damaged in the backup, skipped)")
+                continue
+            if not os.path.exists(dst):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+                with os.fdopen(fd, "wb") as out:
+                    out.write(data)
+                rep["added_files"].append(a)
+            elif dst.endswith(".jsonl"):
+                with open(dst, encoding="utf-8", errors="replace") as fh:
+                    have = set(x.rstrip("\n") for x in fh)
+                missing = [x for x in data.decode("utf-8", "replace").splitlines() if x.strip() and x not in have]
+                if missing:
+                    with open(dst, "a", encoding="utf-8") as fh:  # append-only, like the app itself
+                        fh.write("\n".join(missing) + "\n")
+                    rep["appended_lines"][a] = len(missing)
+            elif _sha(dst) != f["sha256"]:
+                rep["kept_local"].append(a)
+    rep["summary"] = (f"{len(rep['added_files'])} files added, "
+                      f"{sum(rep['appended_lines'].values())} log lines added, "
+                      f"{len(rep['kept_local'])} local files kept as they are")
+    return rep
+
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help"):
+        sys.exit(__doc__)
+    if a[0] in ("--now", "--force"):
+        print(json.dumps(backup(force=a[0] == "--force"), indent=1))
+    elif a[0] == "--list":
+        for r in list_backups():
+            print(r["file"], r.get("bytes", "in iCloud"), (r.get("counts") or {}).get("files", ""), r.get("host", ""))
+    elif a[0] == "--verify" and len(a) > 1:
+        print(json.dumps(verify(a[1]), indent=1))
+    elif a[0] == "--restore" and len(a) > 1:
+        print(json.dumps(restore(a[1]), indent=1))
+    else:
+        sys.exit(__doc__)

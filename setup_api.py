@@ -1,0 +1,599 @@
+"""First-run setup (and later: a settings wizard) behind the /setup page. No HTTP here: server.py routes
+GET/POST /api/setup/* to get(path, query) / post(path, body), which return (status_code, json-able object).
+
+  GET  /api/setup/status        what is installed, where things live, current settings (fast: slow checks are cached)
+  POST /api/setup/config        save whitelisted settings (validated; merged into config.json, backup first)
+  POST /api/setup/demo          {action: load|hide|show}
+  GET  /api/setup/google-login  progress of the gwscli sign-in;  POST starts it ({cancel: true} stops it)
+  POST /api/setup/test-ai       {provider, real?}: version check by default; real=true makes one tiny paid request
+  POST /api/setup/finish        setup_done = true
+
+config.json is the only file this module writes. Each save reads the current file, merges the changed keys, first
+copies the old file to config.json.bak-<YYYYmmddTHHMMSS> (never over an existing file), then writes a temp file in
+the same folder and os.replace()s it onto config.json. A config.json that is not valid JSON is never replaced.
+"""
+import datetime as dt
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import paths  # noqa: E402
+
+PROVIDERS = ("antigravity", "codex", "claude")          # llm.py RUNNERS
+PROVIDER_BIN = {"antigravity": ("agy", "AGY_BIN"), "codex": ("codex", "CODEX_BIN"), "claude": ("claude", "CLAUDE_BIN")}
+# tool -> (command, env override, version args)
+TOOLS = {
+    "claude": ("claude", "CLAUDE_BIN", ["--version"]),
+    "codex": ("codex", "CODEX_BIN", ["--version"]),
+    "agy": ("agy", "AGY_BIN", ["--version"]),
+    "gemini": ("gemini", "GEMINI_BIN", ["--version"]),
+    "gwscli": ("gwscli", "GWSCLI_BIN", ["version"]),
+    "soffice": ("soffice", "SOFFICE_BIN", ["--version"]),
+    "uv": ("uv", "UV_BIN", ["--version"]),
+}
+SOFFICE_EXTRA = ("/Applications/LibreOffice.app/Contents/MacOS/soffice", "/opt/homebrew/bin/soffice",
+                 r"C:\Program Files\LibreOffice\program\soffice.exe")
+GOOGLE_SOURCES = ("auto", "gwscli", "connectors")
+KEYS = ("me", "data_dir", "ignored_calendars", "llm_order", "google_source", "tech_stack", "port", "watch_folder",
+        "hide_demo", "timezone")
+RESTART_KEYS = ("data_dir", "port")
+CACHE_S = 60
+LOGIN_PREFIX = "https://accounts.google.com/"
+
+_LOCK = threading.Lock()          # one config write at a time
+_CACHE = {}                        # name -> (time, value)
+_CACHE_LOCK = threading.Lock()
+_GOOGLE = {"running": False}
+
+
+# ---------- small helpers ----------
+def _now_stamp():
+    return dt.datetime.now().strftime("%Y%m%dT%H%M%S")
+
+
+def _cached(name, fn, ttl=CACHE_S, force=False):
+    with _CACHE_LOCK:
+        hit = _CACHE.get(name)
+        if hit and not force and time.time() - hit[0] < ttl:
+            return hit[1]
+    val = fn()
+    with _CACHE_LOCK:
+        _CACHE[name] = (time.time(), val)
+    return val
+
+
+def _writable(path):
+    """True when path (or, if it does not exist yet, its nearest existing parent) can be written."""
+    p = os.path.abspath(os.path.expanduser(path or ""))
+    while p and not os.path.exists(p):
+        parent = os.path.dirname(p)
+        if parent == p:
+            return False
+        p = parent
+    return os.access(p, os.W_OK)
+
+
+def _place(path):
+    return {"path": path, "exists": os.path.exists(path), "writable": _writable(path)}
+
+
+def read_config():
+    """(dict, error). A missing file is {}; a file that is not a JSON object is an error (and is never replaced)."""
+    try:
+        with open(paths.CONFIG, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return {}, None
+    except (OSError, ValueError) as ex:
+        return None, f"{paths.CONFIG} could not be read ({ex}); fix or move it by hand, nothing was changed."
+    if not isinstance(data, dict):
+        return None, f"{paths.CONFIG} is not a JSON object; fix or move it by hand, nothing was changed."
+    return data, None
+
+
+def _backup_path():
+    base = f"{paths.CONFIG}.bak-{_now_stamp()}"
+    p, n = base, 2
+    while os.path.exists(p):
+        p, n = f"{base}_{n}", n + 1
+    return p
+
+
+def write_config(updates):
+    """Merge updates into config.json (backup first, temp file + os.replace). Returns (merged, backup_path)."""
+    with _LOCK:
+        cur, err = read_config()
+        if err:
+            raise ValueError(err)
+        merged = dict(cur)
+        merged.update(updates)
+        exists = os.path.exists(paths.CONFIG)
+        if exists and merged == cur:
+            return merged, None
+        folder = os.path.dirname(os.path.abspath(paths.CONFIG))
+        os.makedirs(folder, exist_ok=True)
+        backup = None
+        if exists:
+            backup = _backup_path()
+            with open(paths.CONFIG, "rb") as src:
+                old = src.read()
+            fd = os.open(backup, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(old)
+        fd, tmp = tempfile.mkstemp(prefix=".config.json.", suffix=".tmp", dir=folder)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                json.dump(merged, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+                f.flush()
+                os.fsync(f.fileno())
+            if exists:
+                try:
+                    os.chmod(tmp, os.stat(paths.CONFIG).st_mode & 0o777)
+                except OSError:
+                    pass
+            os.replace(tmp, paths.CONFIG)
+        except OSError as ex:  # the hidden temp file is left in place (nothing is ever deleted)
+            raise OSError(f"{ex} (a partial copy may remain at {tmp})") from ex
+        _apply_live(merged)
+        return merged, backup
+
+
+def _apply_live(cfg):
+    """Let the running server see the new values where that is safe (no restart needed for these)."""
+    mod = sys.modules.get("config")
+    if mod is not None and isinstance(getattr(mod, "CFG", None), dict):
+        mod.CFG.update(cfg)
+        if not os.environ.get("MEETINGS_ME") and "me" in cfg:
+            mod.ME = cfg.get("me") or ""
+    llm = sys.modules.get("llm")
+    if llm is not None and not os.environ.get("MEETINGS_LLM_ORDER") and cfg.get("llm_order"):
+        llm.ORDER[:] = [p for p in str(cfg["llm_order"]).split(",") if p in PROVIDERS]
+
+
+# ---------- validation ----------
+CTRL = re.compile(r"[\x00-\x1f\x7f]")
+TZ = re.compile(r"^[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}$")
+
+
+def _text(v, name, maxlen, allow_empty=False):
+    if not isinstance(v, str):
+        raise ValueError(f"{name} must be text")
+    v = v.strip()
+    if not v and not allow_empty:
+        raise ValueError(f"{name} can't be empty")
+    if len(v) > maxlen:
+        raise ValueError(f"{name} is too long (at most {maxlen} characters)")
+    if CTRL.search(v):
+        raise ValueError(f"{name} contains control characters")
+    return v
+
+
+def _folder(v, name, allow_empty=False):
+    v = _text(v, name, 1024, allow_empty)
+    if not v:
+        return ""
+    if not (os.path.isabs(v) or v == "~" or v.startswith("~/") or v.startswith("~\\")):
+        raise ValueError(f"{name} must be a full path (starting with / or ~)")
+    return v
+
+
+def _list(v, name, max_items, maxlen):
+    if isinstance(v, str):
+        v = [x for x in re.split(r"[,\n]", v)]
+    if not isinstance(v, list):
+        raise ValueError(f"{name} must be a list")
+    out = []
+    for x in v:
+        x = _text(x, name, maxlen, allow_empty=True)
+        if x and x not in out:
+            out.append(x)
+    if len(out) > max_items:
+        raise ValueError(f"{name}: at most {max_items} entries")
+    return out
+
+
+def _llm_order(v):
+    if isinstance(v, str):
+        v = v.split(",")
+    if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+        raise ValueError("llm_order must be a list of providers")
+    items = [x.strip().lower() for x in v if x.strip()]
+    if not items:
+        raise ValueError("llm_order needs at least one provider")
+    bad = [x for x in items if x not in PROVIDERS]
+    if bad:
+        raise ValueError(f"llm_order: unknown provider {', '.join(bad)} (known: {', '.join(PROVIDERS)})")
+    if len(set(items)) != len(items):
+        raise ValueError("llm_order lists a provider twice")
+    return ",".join(items)
+
+
+def _port(v):
+    if isinstance(v, bool) or not isinstance(v, (int, str)):
+        raise ValueError("port must be a number")
+    if isinstance(v, str):
+        if not v.strip().isdigit():
+            raise ValueError("port must be a number")
+        v = int(v.strip())
+    if not 1024 <= v <= 65535:
+        raise ValueError("port must be between 1024 and 65535")
+    return v
+
+
+def _timezone(v):
+    v = _text(v, "timezone", 64, allow_empty=True)
+    if v and not TZ.match(v):
+        raise ValueError("timezone must look like Europe/Paris")
+    if v:
+        try:
+            import zoneinfo
+            zoneinfo.ZoneInfo(v)
+        except ImportError:
+            pass
+        except Exception:  # noqa: BLE001 - zoneinfo raises several kinds for an unknown name
+            raise ValueError(f"unknown timezone {v}") from None
+    return v
+
+
+def _hide_demo(v):
+    if not isinstance(v, bool):
+        raise ValueError("hide_demo must be true or false")
+    return v
+
+
+def _google_source(v):
+    if v not in GOOGLE_SOURCES:
+        raise ValueError(f"google_source must be one of {', '.join(GOOGLE_SOURCES)}")
+    return v
+
+
+VALIDATORS = {
+    "me": lambda v: _text(v, "Name", 120),
+    "data_dir": lambda v: _folder(v, "Notes folder"),
+    "ignored_calendars": lambda v: _list(v, "ignored_calendars", 50, 200),
+    "llm_order": _llm_order,
+    "google_source": _google_source,
+    "tech_stack": lambda v: _list(v, "tech_stack", 40, 80),
+    "port": _port,
+    "watch_folder": lambda v: _folder(v, "Drop folder", allow_empty=True),
+    "hide_demo": _hide_demo,
+    "timezone": _timezone,
+}
+assert set(VALIDATORS) == set(KEYS)
+
+
+def validate(body):
+    """(clean, errors): only whitelisted keys; any unknown key or bad value is an error and nothing is saved."""
+    clean, errors = {}, {}
+    if not isinstance(body, dict):
+        return {}, {"_": "expected a JSON object"}
+    for k, v in body.items():
+        if k not in VALIDATORS:
+            errors[k] = "not a setting this page can change"
+            continue
+        try:
+            clean[k] = VALIDATORS[k](v)
+        except ValueError as ex:
+            errors[k] = str(ex)
+    if not clean and not errors:
+        errors["_"] = "nothing to save"
+    return clean, errors
+
+
+# ---------- detection ----------
+def _find(cmd, env):
+    exe = paths.which(cmd, env)
+    if not exe and cmd == "soffice":
+        exe = paths.which("libreoffice") or next((p for p in SOFFICE_EXTRA if os.access(p, os.X_OK)), "")
+    return exe
+
+
+def _version(exe, args):
+    try:
+        r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as ex:
+        return None, str(ex)[:200]
+    text = (r.stdout or r.stderr or "").strip()
+    line = next((x.strip() for x in text.splitlines() if x.strip()), "")
+    if r.returncode != 0:
+        return None, (line or f"exit {r.returncode}")[:200]
+    m = re.search(r"\d+\.\d+(?:\.\d+)?(?:[-+.\w]*)?", line)
+    return (m.group(0) if m else line[:60]) or None, None
+
+
+def tool_info(name):
+    cmd, env, args = TOOLS[name]
+    exe = _find(cmd, env)
+    if not exe:
+        return {"installed": False, "path": None, "version": None}
+    ver, err = _version(exe, args)
+    out = {"installed": True, "path": exe, "version": ver}
+    if err:
+        out["error"] = err
+    return out
+
+
+def tools(force=False):
+    import concurrent.futures as cf
+
+    def scan():
+        with cf.ThreadPoolExecutor(len(TOOLS)) as ex:
+            return dict(zip(TOOLS, ex.map(tool_info, TOOLS)))
+    return _cached("tools", scan, force=force)
+
+
+def anarlog():
+    if paths.PLATFORM != "mac":
+        return {"supported": False, "detected": False, "db": None}
+    try:
+        import export
+        db = export.DB
+    except Exception:  # noqa: BLE001 - fall back to export.py's default location
+        db = os.path.expanduser(os.environ.get("ANARLOG_DB", "~/Library/Application Support/anarlog/app.db"))
+    app = os.path.isdir("/Applications/Anarlog.app")
+    return {"supported": True, "detected": os.path.exists(db) or app, "db": db, "db_exists": os.path.exists(db),
+            "app": app}
+
+
+def _google_check():
+    try:
+        import workspace
+        st = workspace.status()
+        val = {"ok": True, "status": st}
+    except Exception as ex:  # noqa: BLE001 - a broken check must not break the setup page
+        val = {"ok": False, "error": str(ex)[:300]}
+    with _CACHE_LOCK:
+        _CACHE["google"] = (time.time(), val)
+        _GOOGLE["running"] = False
+
+
+def google(force=False):
+    """The gwscli + connectors check takes 10-15 s: it runs in the background, cached 60 s. Never signs in."""
+    with _CACHE_LOCK:
+        hit = _CACHE.get("google")
+        fresh = hit and time.time() - hit[0] < CACHE_S and not force
+        start = not fresh and not _GOOGLE["running"]
+        if start:
+            _GOOGLE["running"] = True
+    if start:
+        threading.Thread(target=_google_check, daemon=True).start()
+    val = dict(hit[1]) if hit else {}
+    if hit:
+        val["checked_at"] = dt.datetime.fromtimestamp(hit[0]).astimezone().isoformat(timespec="seconds")
+    val["checking"] = _GOOGLE["running"]
+    return _google_brief(val)
+
+
+def _google_brief(val):
+    """Only what the page shows: gwscli installed/signed in/account, connectors per service, source."""
+    st = val.pop("status", None)
+    if st:
+        g, c = st.get("gwscli") or {}, st.get("connectors") or {}
+        val.update(source=st.get("source"),
+                   gwscli={k: g.get(k) for k in ("installed", "version", "signed_in", "account", "name", "fix")},
+                   connectors={"installed": c.get("installed"), "error": c.get("error"), "fix": c.get("fix"),
+                               "services": {k: bool(v.get("ok")) for k, v in (c.get("services") or {}).items()}},
+                   summary=st.get("summary") or [])
+    return val
+
+
+def demo(force=False):
+    script = os.path.join(HERE, "demo.py")
+    if not os.path.exists(script):
+        return {"available": False, "loaded": None}
+
+    def check():
+        try:
+            r = subprocess.run([sys.executable, "-X", "utf8", "-I", script, "status"], capture_output=True, text=True, timeout=20,
+                               stdin=subprocess.DEVNULL, cwd=HERE)
+        except (OSError, subprocess.TimeoutExpired) as ex:
+            return {"available": True, "loaded": None, "error": str(ex)[:200]}
+        out = {"available": True, "loaded": None}
+        try:
+            data = json.loads(r.stdout or "null")
+        except ValueError:
+            data = None
+        if isinstance(data, dict):
+            out["loaded"] = bool(data.get("loaded", data.get("present", data.get("count"))))
+            out["detail"] = data
+        else:
+            text = (r.stdout or r.stderr or "").strip()
+            out["text"] = text[:300]
+            if r.returncode == 0 and text:
+                low = text.lower()
+                out["loaded"] = not re.search(r"\b(not loaded|no demo|absent|none)\b", low)
+        if r.returncode != 0:
+            out["error"] = (r.stderr or r.stdout or f"exit {r.returncode}").strip()[-300:]
+        return out
+    return _cached("demo", check, ttl=10, force=force)
+
+
+def local_timezone():
+    try:
+        link = os.path.realpath("/etc/localtime")
+        if "zoneinfo/" in link:
+            return link.split("zoneinfo/", 1)[1]
+    except OSError:
+        pass
+    return os.environ.get("TZ") or dt.datetime.now().astimezone().tzname() or ""
+
+
+def watch_folder(cfg):
+    return os.path.abspath(os.path.expanduser(cfg.get("watch_folder") or os.path.join(paths.NOTES, "Drop")))
+
+
+def public_config(cfg):
+    out = {k: cfg.get(k) for k in KEYS if k in cfg}
+    for k in ("setup_done",):
+        out[k] = bool(cfg.get(k))
+    return out
+
+
+def status(query=None):
+    q = query or {}
+    force = str(q.get("refresh", "")) in ("1", "true")
+    cfg, err = read_config()
+    cfg = cfg or {}
+    defaults = {"data_dir": os.path.join(paths.HOME, "Documents", "Meetings"), "llm_order": "antigravity,codex,claude",
+                "google_source": "auto", "port": 8765}
+    return {
+        "platform": paths.PLATFORM,
+        "os": f"{platform.system()} {platform.release()}".strip(),
+        "python": platform.python_version(),
+        "python_ok": sys.version_info >= (3, 10),
+        "app_home": _place(paths.APP_HOME),
+        "notes": _place(paths.NOTES),
+        "config": dict(_place(paths.CONFIG), error=err),
+        "configured": bool(cfg.get("me")) and os.path.exists(paths.CONFIG),
+        "setup_done": bool(cfg.get("setup_done")),
+        "settings": public_config(cfg),
+        "defaults": defaults,
+        "timezone": cfg.get("timezone") or local_timezone(),
+        "tools": tools(force),
+        "anarlog": anarlog(),
+        "google": google(force) if str(q.get("google", "1")) != "0" else None,
+        "demo": dict(demo(force), hidden=bool(cfg.get("hide_demo"))),
+        "watch_folder": _place(watch_folder(cfg)),
+        "providers": list(PROVIDERS),
+        "logs": paths.LOGS,
+        "port": cfg.get("port") or 8765,
+    }
+
+
+# ---------- actions ----------
+def save_config(body):
+    clean, errors = validate(body)
+    if errors:
+        return 400, {"ok": False, "errors": errors}
+    cur, err = read_config()
+    if err:
+        return 409, {"ok": False, "errors": {"_": err}}
+    restart = any(k in clean and clean[k] != cur.get(k) for k in RESTART_KEYS)
+    try:
+        merged, backup = write_config(clean)
+    except (OSError, ValueError) as ex:
+        return 500, {"ok": False, "errors": {"_": f"Could not save: {ex}"}}
+    return 200, {"ok": True, "saved": sorted(clean), "restart_required": restart, "backup": backup,
+                 "settings": public_config(merged), "config_path": paths.CONFIG}
+
+
+def demo_action(body):
+    action = (body or {}).get("action")
+    if action in ("hide", "show"):
+        code, res = save_config({"hide_demo": action == "hide"})
+        return code, dict(res, demo=dict(demo(), hidden=action == "hide"))
+    if action != "load":
+        return 400, {"ok": False, "error": "action must be load, hide or show"}
+    script = os.path.join(HERE, "demo.py")
+    if not os.path.exists(script):
+        return 501, {"ok": False, "error": "Demo meetings are not part of this copy (demo.py is missing)."}
+    try:
+        r = subprocess.run([sys.executable, "-X", "utf8", "-I", script, "load"], capture_output=True, text=True, timeout=60,
+                           stdin=subprocess.DEVNULL, cwd=HERE)
+    except subprocess.TimeoutExpired:
+        return 504, {"ok": False, "error": "Loading the demo took more than 60 seconds."}
+    except OSError as ex:
+        return 500, {"ok": False, "error": str(ex)[:300]}
+    text = (r.stdout or "").strip()[-600:]
+    if r.returncode != 0:
+        return 500, {"ok": False, "error": ((r.stderr or "").strip() or text or f"exit {r.returncode}")[-600:]}
+    return 200, {"ok": True, "output": text, "demo": dict(demo(force=True), hidden=bool((read_config()[0] or {}).get("hide_demo")))}
+
+
+def _login_view(st):
+    st = dict(st or {})
+    if st.get("url") and not str(st["url"]).startswith(LOGIN_PREFIX):
+        st["url"] = None  # only ever hand a Google sign-in page to the browser
+    return st
+
+
+def google_login(body=None):
+    if paths.PLATFORM == "windows":
+        return 501, {"state": "failed", "error": "Run `gwscli auth login` in a terminal on Windows."}
+    import workspace
+    if (body or {}).get("cancel"):
+        return 200, _login_view(workspace.login_cancel())
+
+    def done(what, val):
+        if what == "end":
+            google(force=True)
+    return 200, _login_view(workspace.login_start(on_done=done))
+
+
+def test_ai(body):
+    provider = (body or {}).get("provider")
+    if provider not in PROVIDERS:
+        return 400, {"ok": False, "error": f"provider must be one of {', '.join(PROVIDERS)}"}
+    cmd, env = PROVIDER_BIN[provider]
+    exe = paths.which(cmd, env)
+    if not exe:
+        return 200, {"ok": False, "provider": provider, "installed": False, "error": f"{cmd} is not installed"}
+    ver, err = _version(exe, ["--version"])
+    res = {"provider": provider, "installed": True, "path": exe, "version": ver}
+    if err:
+        return 200, dict(res, ok=False, error=err)
+    if (body or {}).get("real") is not True:
+        return 200, dict(res, ok=True, mode="version")
+    import llm  # the real request: costs a few tokens, only on an explicit click
+    schema = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]}
+    t0 = time.time()
+    try:
+        data, used = llm.run_json('This is a connection test. Return {"ok": true}.', schema, timeout=60, order=[provider])
+    except Exception as ex:  # noqa: BLE001 - report any provider failure to the page
+        return 200, dict(res, ok=False, mode="request", error=str(ex)[-400:], seconds=round(time.time() - t0, 1))
+    return 200, dict(res, ok=data.get("ok") is True, mode="request", provider_used=used, answer=data,
+                     seconds=round(time.time() - t0, 1))
+
+
+def finish(_body=None):
+    code, res = save_config_raw({"setup_done": True})
+    if code != 200:
+        return code, res
+    cfg = read_config()[0] or {}
+    port = os.environ.get("MEETING_DASH_PORT") or cfg.get("port") or 8765
+    return 200, {"ok": True, "url": "/", "dashboard": f"http://localhost:{port}/"}
+
+
+def save_config_raw(updates):
+    """For keys the page may not set directly (setup_done)."""
+    try:
+        write_config(updates)
+    except (OSError, ValueError) as ex:
+        return 500, {"ok": False, "errors": {"_": f"Could not save: {ex}"}}
+    return 200, {"ok": True}
+
+
+# ---------- routing (server.py calls these) ----------
+def get(path, query=None):
+    q = {k: (v[0] if isinstance(v, list) and v else v) for k, v in (query or {}).items()}
+    if path == "/api/setup/status":
+        return 200, status(q)
+    if path == "/api/setup/google-login":
+        import workspace
+        return 200, _login_view(workspace.login_state())
+    if path == "/api/setup/google":
+        return 200, google(str(q.get("refresh", "")) in ("1", "true"))
+    return 404, {"error": "not found"}
+
+
+def post(path, body=None):
+    body = body if isinstance(body, dict) else {}
+    routes = {"/api/setup/config": save_config, "/api/setup/demo": demo_action, "/api/setup/google-login": google_login,
+              "/api/setup/test-ai": test_ai, "/api/setup/finish": finish}
+    fn = routes.get(path)
+    if not fn:
+        return 404, {"error": "not found"}
+    return fn(body)
+
+
+if __name__ == "__main__":
+    print(json.dumps(status({"google": "0"}), indent=1, ensure_ascii=False))

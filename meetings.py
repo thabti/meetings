@@ -1,0 +1,186 @@
+#!/usr/bin/env python3
+"""The `meetings` command (macOS, Linux, Windows): control the background jobs and open the dashboard.
+
+    meetings status            jobs, dashboard, folders
+    meetings start | stop      start everything / stop everything and keep it off (also after login) until start
+    meetings restart           restart the dashboard (e.g. after editing config.json)
+    meetings open [setup]      open the dashboard (or the setup page) in the browser
+    meetings logs [-n 40] [-f] the last lines of the logs (-f: keep following)
+    meetings upgrade           download and install the newest version (keeps your notes and settings)
+    meetings uninstall         unregister the background jobs; prints the folders you may delete yourself
+    meetings version           the installed version and where it came from
+
+Installed as ~/.local/bin/meetings (macOS/Linux) or %LOCALAPPDATA%\\Meetings\\bin\\meetings.cmd (Windows), which run
+`<python> -X utf8 -I <APP_HOME>/app/meetings.py`.
+"""
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import paths  # noqa: E402
+import service  # noqa: E402
+
+LOGS = ("dashboard.log", "sync.log", "prep.log", "meeting-refresh.log")
+
+
+def ctx(dry=False):
+    return service.Ctx(dry=dry, app_dir=HERE)
+
+
+def url(page=""):
+    return f"http://localhost:{service.effective_port(ctx())}/{page}"
+
+
+def open_browser(u):
+    """Google Chrome when installed (the dashboard installs as an app there), else the default browser."""
+    if paths.PLATFORM == "mac":
+        for app in ("/Applications/Google Chrome.app", os.path.expanduser("~/Applications/Google Chrome.app")):
+            if os.path.isdir(app):
+                return subprocess.call(["/usr/bin/open", "-a", app, u]) == 0
+    elif paths.PLATFORM == "linux":
+        for b in ("google-chrome-stable", "google-chrome"):
+            if shutil.which(b):
+                subprocess.Popen([b, u], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                return True
+    try:
+        import compat
+        return compat.open_url(u)
+    except Exception:  # noqa: BLE001 - compat missing or failing: the stdlib way
+        import webbrowser
+        return webbrowser.open(u)
+
+
+def tail(path, n):
+    try:
+        with open(path, "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 200_000))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return None
+    return lines[-n:]
+
+
+def logs(n=30, follow=False):
+    files = [os.path.join(paths.LOGS, f) for f in LOGS]
+    if not any(os.path.exists(p) for p in files):
+        print(f"No logs yet in {paths.LOGS}")
+    for p in files:
+        lines = tail(p, n)
+        if lines is not None:
+            print(f"==> {p} <==")
+            print("\n".join(lines))
+            print()
+    if not follow:
+        return
+    sizes = {p: os.path.getsize(p) if os.path.exists(p) else 0 for p in files}
+    try:
+        while True:
+            time.sleep(1)
+            for p in files:
+                try:
+                    size = os.path.getsize(p)
+                except OSError:
+                    continue
+                if size > sizes[p]:
+                    with open(p, "rb") as f:
+                        f.seek(sizes[p])
+                        sys.stdout.write(f"[{os.path.basename(p)}] " + f.read().decode("utf-8", "replace"))
+                        sys.stdout.flush()
+                sizes[p] = size
+    except KeyboardInterrupt:
+        pass
+
+
+def source_info():
+    """What the installer recorded in this version's folder (.install-source: key=value lines)."""
+    out = {}
+    try:
+        with open(os.path.join(HERE, ".install-source"), encoding="utf-8") as f:
+            for line in f:
+                k, _, v = line.strip().partition("=")
+                if k:
+                    out[k] = v
+    except OSError:
+        pass
+    return out
+
+
+def version():
+    src = source_info()
+    print(f"Meetings {os.path.basename(os.path.realpath(HERE))}")
+    print(f"  app     {os.path.realpath(HERE)}")
+    if src:
+        print(f"  source  {src.get('source', '?')} (repo {src.get('repo', '?')}, ref {src.get('ref', '?')}), "
+              f"installed {src.get('installed', '?')}")
+    print(f"  python  {sys.executable} ({sys.version.split()[0]})")
+
+
+def upgrade(dry=False):
+    """Run the installer of this version again: it fetches the newest code into a new versions/ folder, switches the
+    app pointer and restarts the jobs. Nothing is deleted."""
+    src = source_info()
+    env = {**os.environ}
+    for k in ("repo", "ref"):
+        if src.get(k):
+            env.setdefault(f"MEETINGS_{k.upper()}", src[k])
+    if paths.PLATFORM == "windows":
+        if dry:
+            env["MEETINGS_DRY_RUN"] = "1"
+        cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", os.path.join(HERE, "install.ps1")]
+    else:
+        cmd = ["sh", os.path.join(HERE, "install.sh"), "--no-open"]
+        if src.get("source", "").startswith("local:"):  # installed from a checkout: upgrade from that checkout
+            local = src["source"][len("local:"):]
+            if os.path.exists(os.path.join(local, "install.sh")):
+                cmd = ["sh", os.path.join(local, "install.sh"), "--from-here", "--no-open"]
+        if dry:
+            cmd.append("--dry-run")
+    print("Running: " + " ".join(cmd))
+    return subprocess.call(cmd, env=env)
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    cmd = argv.pop(0) if argv else "status"
+    dry = "--dry-run" in argv
+    if cmd in ("status", ""):
+        service.print_status(ctx())
+        print(f"  notes      {paths.NOTES}\n  settings   {paths.CONFIG}")
+        print("\nCommands: meetings status | start | stop | restart | open | logs | upgrade | uninstall | version")
+    elif cmd in ("start", "on"):
+        service.backend(ctx(dry)).start()
+        print(f"Started. Dashboard: {url()}")
+    elif cmd in ("stop", "off"):
+        service.backend(ctx(dry)).stop()
+        print("Stopped, and kept off after login. Turn back on with: meetings start")
+    elif cmd == "restart":
+        service.backend(ctx(dry)).restart()
+        print(f"Restarted. Dashboard: {url()}")
+    elif cmd == "open":
+        open_browser(url("setup" if argv and argv[0] == "setup" else ""))
+    elif cmd == "logs":
+        n = int(argv[argv.index("-n") + 1]) if "-n" in argv[:-1] else 30
+        logs(n, follow="-f" in argv)
+    elif cmd == "upgrade":
+        return upgrade(dry)
+    elif cmd in ("install", "uninstall"):
+        extra = ["--app-dir", HERE]
+        link = os.path.join(paths.APP_HOME, "python")  # the interpreter link the installer made (macOS/Linux)
+        if cmd == "install" and "--python" not in argv and os.path.exists(link) and paths.PLATFORM != "windows":
+            extra += ["--python", link]
+        return service.main([cmd, *argv, *extra])
+    elif cmd == "version":
+        version()
+    else:
+        print(__doc__)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

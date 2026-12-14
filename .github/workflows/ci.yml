@@ -1,0 +1,66 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+        python: ["3.10", "3.12"]
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+      MEETINGS_QUEUE_RUNNER: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests (no network, no AI)
+        run: python -X utf8 -I -m unittest discover -s tests -v
+      - name: Lint (undefined names, syntax, unused imports)
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: pipx run ruff==0.8.4 check --select F,E9 .
+      - name: Page scripts parse
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: |
+          for f in ui/app.html ui/setup.html; do
+            [ -f "$f" ] || continue
+            node -e "new Function([...require('fs').readFileSync('$f','utf8').matchAll(/<script>([\s\S]*?)<\/script>/g)].map(x=>x[1]).join('\n'))"
+          done
+        shell: bash
+  install:
+    # The real one-line installer, from this checkout, into throw-away folders; then the dashboard must answer.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install (macOS / Linux)
+        if: runner.os != 'Windows'
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}/meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}/meetings-notes
+          MEETINGS_PORT: "8775"
+        run: sh install.sh --from-here --no-open --port 8775
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}\meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}\meetings-notes
+          MEETINGS_PORT: "8775"
+          MEETINGS_FROM_HERE: "1"
+          MEETINGS_NO_OPEN: "1"
+        run: ./install.ps1
+      - name: Dashboard answers
+        shell: bash
+        run: |
+          for i in $(seq 1 30); do curl -fsS http://localhost:8775/api/version && exit 0; sleep 2; done
+          echo "dashboard did not start"; exit 1

@@ -1,0 +1,31 @@
+# personal settings + runtime state (never commit)
+config.json
+exported.tsv
+*.lock
+.gemini-sync.lock
+__pycache__/
+# build outputs
+notifier/
+schemas/
+brand/Meetings.iconset/
+brand/icon-1024.html
+brand/notifier.applescript
+.DS_Store
+
+# container secrets
+.env
+
+# Google OAuth client secrets / credentials (never commit)
+service-account/
+client_secret*.json
+
+# setup page backups of config.json
+config.json.bak-*
+# local test/output folders
+*.log
+# leftovers from editing tools
+*.new
+*.addition
+*.tmp
+.ruff_cache/
+launchd/

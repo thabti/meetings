@@ -1,0 +1,700 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up Meetings</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<meta name="theme-color" content="#fffefa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161512" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link href="/fonts/fonts.css" rel="stylesheet">
+<style>
+/* tokens copied from ui/app.html (light); dark values follow ui/install.html */
+:root {
+  --bg: #fffefa; --surface: #fff; --soft: #f5f4ef; --soft-2: #eeede7; --line: #e4e3dd; --line-2: #efeee9;
+  --text: #242421; --text-2: #4a4a45; --muted: #6c6d67; --accent: #b4593c;
+  --green: #1f9d55; --amber: #c27c0e; --red: #d4402b;
+  --ok-bg: #edf6ef; --ok-fg: #23633f; --err-bg: #fdecea; --err-fg: #9a2f1d; --warn-bg: #fcf5e4; --warn-line: #ecd29a;
+  --shadow: 0 1px 2px rgba(40,30,10,.08), 0 12px 32px -18px rgba(40,30,10,.18);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #161512; --surface: #1f1d19; --soft: #27241f; --soft-2: #2e2b25; --line: #36322b; --line-2: #2b2823;
+  --text: #f3f0e8; --text-2: #cfcabf; --muted: #9a9387; --accent: #e07f5f;
+  --green: #4cc38a; --amber: #e0a43a; --red: #ef6b57;
+  --ok-bg: #1d3326; --ok-fg: #9fd9b4; --err-bg: #3a1f1a; --err-fg: #f3b0a3; --warn-bg: #33291a; --warn-line: #5c4a24;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px -18px rgba(0,0,0,.6);
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #161512; --surface: #1f1d19; --soft: #27241f; --soft-2: #2e2b25; --line: #36322b; --line-2: #2b2823;
+  --text: #f3f0e8; --text-2: #cfcabf; --muted: #9a9387; --accent: #e07f5f;
+  --green: #4cc38a; --amber: #e0a43a; --red: #ef6b57;
+  --ok-bg: #1d3326; --ok-fg: #9fd9b4; --err-bg: #3a1f1a; --err-fg: #f3b0a3; --warn-bg: #33291a; --warn-line: #5c4a24;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); }
+body { color: var(--text); font: 15px/1.6 Geist, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: inherit; }
+code, .mono { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+code { background: var(--soft); border: 1px solid var(--line-2); border-radius: 5px; padding: 0 5px; overflow-wrap: anywhere; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+.wrap { max-width: 680px; margin: 0 auto; padding: 28px 16px 64px; }
+header { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; margin-bottom: 22px; }
+header img { width: 26px; height: 26px; }
+header .sp { flex: 1; }
+header .muted { font-weight: 400; font-size: 13px; }
+
+/* progress */
+.prog { list-style: none; margin: 0 0 22px; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.prog li { min-width: 0; }
+.prog button { width: 100%; background: none; border: 0; padding: 0; text-align: left; color: var(--muted); font-size: 12px; font-weight: 500; }
+.prog button::before { content: ''; display: block; height: 4px; border-radius: 3px; background: var(--soft-2); margin-bottom: 7px; transition: background .2s; }
+.prog .done button::before { background: var(--text-2); }
+.prog .on button { color: var(--text); }
+.prog .on button::before { background: var(--accent); }
+.prog .lbl { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prog .n { display: none; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px 28px 24px; box-shadow: var(--shadow); }
+.kicker { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); margin: 0 0 6px; }
+h1 { font-size: 24px; line-height: 1.25; margin: 0 0 8px; letter-spacing: -.01em; outline: none; }
+h2 { font-size: 15.5px; margin: 0 0 4px; }
+p { margin: 0 0 12px; }
+.lead { color: var(--text-2); margin-bottom: 18px; }
+.muted { color: var(--muted); } .small { font-size: 13px; }
+ul.plain { margin: 0 0 16px; padding: 0; list-style: none; display: grid; gap: 8px; }
+ul.plain li { display: flex; gap: 10px; color: var(--text-2); }
+ul.plain li::before { content: '✓'; color: var(--green); font-weight: 700; }
+.note { background: var(--soft); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; color: var(--text-2); margin: 14px 0 0; }
+.note b { color: var(--text); }
+
+/* form */
+.field { margin: 0 0 18px; }
+.field label, .field .flabel { display: block; font-weight: 550; margin-bottom: 4px; }
+.field .hint { color: var(--muted); font-size: 13px; margin: 0 0 6px; }
+input[type=text] { width: 100%; height: 40px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; }
+input[type=text]:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+input[aria-invalid=true] { border-color: var(--red); }
+.ro { padding: 8px 12px; border: 1px dashed var(--line); border-radius: 9px; color: var(--text-2); }
+.ferr { color: var(--red); font-size: 13px; margin-top: 4px; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); color: var(--text); font-size: 13.5px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--soft); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; }
+.btn.primary:hover:not(:disabled) { background: var(--text); opacity: .88; }
+.btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; border-radius: 7px; }
+.btn.icon { width: 30px; padding: 0; }
+.link { background: none; border: 0; padding: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 2px; font-size: 13px; }
+.link:hover { color: var(--text); }
+.nav { display: flex; align-items: center; gap: 10px; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line-2); flex-wrap: wrap; }
+.nav .sp { flex: 1; }
+
+/* rows / boxes */
+.box { border: 1px solid var(--line); border-radius: 11px; padding: 14px 16px; margin: 0 0 12px; background: var(--surface); }
+.box.soft { background: var(--soft); border-color: var(--line-2); }
+.boxhd { display: flex; align-items: flex-start; gap: 12px; }
+.boxhd > div:first-child { flex: 1; min-width: 0; }
+.boxhd .desc { color: var(--muted); font-size: 13.5px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 550; padding: 1px 9px; border-radius: 20px; background: var(--soft-2); color: var(--text-2); white-space: nowrap; }
+.pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.pill.ok { background: var(--ok-bg); color: var(--ok-fg); } .pill.ok::before { background: var(--green); }
+.pill.warn { background: var(--warn-bg); color: var(--amber); } .pill.warn::before { background: var(--amber); }
+.pill.bad { background: var(--err-bg); color: var(--err-fg); } .pill.bad::before { background: var(--red); }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+
+.cmd { position: relative; margin: 8px 0 4px; }
+.cmd pre { margin: 0; padding: 10px 12px; padding-right: 74px; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.cmd .btn { position: absolute; top: 6px; right: 6px; }
+
+.msg { margin: 12px 0 0; padding: 9px 12px; border-radius: 9px; font-size: 13.5px; background: var(--ok-bg); color: var(--ok-fg); }
+.msg.err { background: var(--err-bg); color: var(--err-fg); }
+.msg.info { background: var(--soft); color: var(--text-2); }
+.msg.warn { background: var(--warn-bg); color: var(--text); border: 1px solid var(--warn-line); }
+.msg:empty { display: none; }
+
+ol.howto { margin: 6px 0 0; padding-left: 22px; color: var(--text-2); font-size: 14px; }
+ol.howto > li { margin: 0 0 12px; padding-left: 2px; }
+ol.howto b { color: var(--text); }
+
+.tabs2 { display: inline-flex; background: var(--soft-2); border-radius: 9px; padding: 3px; margin: 2px 0 14px; flex-wrap: wrap; }
+.tabs2 button { border: 0; background: none; padding: 5px 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted); }
+.tabs2 button[aria-selected=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(40,30,10,.12); }
+
+.radios { display: grid; gap: 8px; margin: 6px 0 0; }
+.radios label { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; font-size: 13.5px; }
+.radios label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.radios input { margin-top: 4px; accent-color: var(--accent); }
+.radios span b { display: block; font-weight: 550; }
+.radios span .muted { font-size: 13px; }
+
+.prov { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.prov .order { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.prov .rank { font-weight: 600; color: var(--muted); font-size: 12px; }
+.prov h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+dl.sum { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0 0 16px; font-size: 14px; }
+dl.sum dt { color: var(--muted); }
+dl.sum dd { margin: 0; overflow-wrap: anywhere; }
+
+.foot { text-align: center; color: var(--muted); font-size: 12.5px; margin-top: 18px; }
+
+@media (max-width: 560px) {
+  .wrap { padding-top: 18px; }
+  .card { padding: 20px 16px 18px; border-radius: 12px; }
+  h1 { font-size: 21px; }
+  .prog .lbl { display: none; }
+  .prog .n { display: block; text-align: center; }
+  .prog button { text-align: center; }
+  .boxhd { flex-direction: column; gap: 6px; }
+  .nav .btn.primary { flex: 1; }
+  dl.sum { grid-template-columns: 1fr; gap: 2px; } dl.sum dd { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="/logo.svg" alt="">
+    <span>Meetings</span>
+    <span class="sp"></span>
+    <span class="muted" id="hdrState">Setup</span>
+  </header>
+
+  <nav aria-label="Setup steps">
+    <ol class="prog" id="prog"></ol>
+  </nav>
+
+  <main class="card" id="card">
+    <!-- 1 Welcome -->
+    <section data-step="welcome" aria-labelledby="h-welcome">
+      <p class="kicker">Step 1 of 6</p>
+      <h1 id="h-welcome" tabindex="-1">Welcome to Meetings</h1>
+      <p class="lead">Your meeting notes, turned into a dashboard you can act on.</p>
+      <ul class="plain">
+        <li>Collects notes from Google Meet ("Notes by Gemini"), Anarlog recordings and files you drop in a folder.</li>
+        <li>Summarises each meeting, pulls out action items and decisions, and links related email and documents.</li>
+        <li>Prepares you for upcoming meetings and keeps a searchable timeline of everything.</li>
+      </ul>
+      <div class="note"><b>Local-first.</b> Notes, summaries and settings stay on this computer. Google is read-only, and AI
+        summaries run through the command-line tools you choose and sign in to yourself.</div>
+      <div class="note"><b>License.</b> Free for personal and non-commercial use under the PolyForm Noncommercial license.
+        Organisations and commercial use need a commercial license.</div>
+      <p class="small muted" id="envLine" style="margin-top:14px"></p>
+      <div class="msg err" id="envMsg" role="alert"></div>
+    </section>
+
+    <!-- 2 You -->
+    <section data-step="you" aria-labelledby="h-you" hidden>
+      <p class="kicker">Step 2 of 6</p>
+      <h1 id="h-you" tabindex="-1">About you</h1>
+      <p class="lead">Two things so Meetings can find what's yours.</p>
+      <form id="youForm" novalidate>
+        <div class="field">
+          <label for="me">Your full name</label>
+          <p class="hint" id="meHint">As it appears in meeting notes. Used to find "my" action items.</p>
+          <input type="text" id="me" name="me" autocomplete="name" maxlength="120" aria-describedby="meHint meErr" required>
+          <div class="ferr" id="meErr" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="dataDir">Notes folder</label>
+          <p class="hint" id="ddHint">Where notes and everything made from them are kept. A full path; <code>~</code> means your home folder.</p>
+          <input type="text" id="dataDir" name="data_dir" spellcheck="false" autocapitalize="off" maxlength="1024" aria-describedby="ddHint ddErr">
+          <div class="ferr" id="ddErr" aria-live="polite"></div>
+          <button type="button" class="link" id="ddReset" style="margin-top:4px">Use the default</button>
+        </div>
+        <div class="field">
+          <span class="flabel" id="tzLbl">Time zone</span>
+          <div class="ro" aria-labelledby="tzLbl" id="tz">…</div>
+          <p class="hint" style="margin-top:4px">From this computer's settings.</p>
+        </div>
+        <div class="msg" id="youMsg" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+
+    <!-- 3 Sources -->
+    <section data-step="sources" aria-labelledby="h-sources" hidden>
+      <p class="kicker">Step 3 of 6</p>
+      <h1 id="h-sources" tabindex="-1">Where your meetings come from</h1>
+      <p class="lead">Use any mix of these. You can change them later.</p>
+
+      <div class="box">
+        <div class="boxhd">
+          <div><h2>Google Meet "Notes by Gemini"</h2>
+            <p class="desc">Gemini's notes from your Google Drive, imported automatically.</p></div>
+          <span class="pill" id="srcGoogle">Needs Google</span>
+        </div>
+        <p class="small muted" style="margin:6px 0 0">Set up in the next step.</p>
+      </div>
+
+      <div class="box">
+        <div class="boxhd">
+          <div><h2>Anarlog recordings</h2>
+            <p class="desc">Local, bot-free meeting recorder for macOS. Finished recordings are exported as notes.</p></div>
+          <span class="pill" id="srcAnarlog">…</span>
+        </div>
+        <div id="anarlogMore" class="small muted" style="margin-top:6px"></div>
+      </div>
+
+      <div class="box">
+        <div class="boxhd">
+          <div><h2>Drop folder</h2>
+            <p class="desc">Put notes or transcripts from any tool in this folder and they are picked up.</p></div>
+          <span class="pill" id="srcDrop">…</span>
+        </div>
+        <div class="cmd"><pre id="dropPath">…</pre><button class="btn sm" type="button" data-copy="#dropPath">Copy</button></div>
+      </div>
+
+      <div class="box">
+        <div class="boxhd">
+          <div><h2>Demo meetings</h2>
+            <p class="desc">A few sample meetings to explore the dashboard before your own arrive.</p></div>
+          <span class="pill" id="srcDemo">…</span>
+        </div>
+        <div class="acts">
+          <button class="btn sm" type="button" id="demoLoad">Load demo meetings</button>
+          <button class="btn sm" type="button" id="demoHide" hidden>Hide demo meetings</button>
+          <button class="btn sm" type="button" id="demoShow" hidden>Show demo meetings</button>
+        </div>
+        <div class="msg" id="demoMsg" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- 4 Google -->
+    <section data-step="google" aria-labelledby="h-google" hidden>
+      <p class="kicker">Step 4 of 6 · optional</p>
+      <h1 id="h-google" tabindex="-1">Connect Google</h1>
+      <p class="lead">Google brings in Meet notes, related email, Drive documents and your calendar. Access is read-only. There are two ways; use one or both.</p>
+
+      <div class="box soft" id="gStatusBox" aria-live="polite">
+        <div class="boxhd">
+          <div><h2 style="font-size:14px">Current status</h2><div class="small" id="gStatus">Checking…</div></div>
+          <button class="btn sm" type="button" id="gRecheck">Check again</button>
+        </div>
+      </div>
+
+      <div class="tabs2" role="tablist" aria-label="Google routes">
+        <button role="tab" id="tab-gws" aria-controls="pane-gws" aria-selected="true">A · Workspace CLI</button>
+        <button role="tab" id="tab-conn" aria-controls="pane-conn" aria-selected="false" tabindex="-1">B · Claude connectors</button>
+      </div>
+
+      <div role="tabpanel" id="pane-gws" aria-labelledby="tab-gws">
+        <p class="small">Direct access with <b>your own</b> Google OAuth client: fast, and fetching costs no AI. Takes about 10 minutes once.</p>
+        <ol class="howto">
+          <li><b>Install gwscli</b> <span class="pill" id="gwsInst">…</span>
+            <div class="cmd"><pre>curl -fsSLO https://dl.google.com/workspace-cli/install.sh &amp;&amp; GWSCLI_INSTALL_DIR=~/.local/bin bash install.sh</pre><button class="btn sm" type="button" data-copy>Copy</button></div></li>
+          <li><b>Create a Google Cloud project.</b> Open <span class="mono">console.cloud.google.com</span> → project picker → New project (any name, e.g. "Meetings").</li>
+          <li><b>Enable the APIs</b> Gmail, Google Drive, Google Calendar and Google Chat: APIs &amp; Services → Library, search each one, Enable. Or, with the gcloud CLI:
+            <div class="cmd"><pre>gcloud services enable gmail.googleapis.com drive.googleapis.com calendar-json.googleapis.com chat.googleapis.com</pre><button class="btn sm" type="button" data-copy>Copy</button></div></li>
+          <li><b>Create a Desktop OAuth client.</b> APIs &amp; Services → OAuth consent screen: set it up (External, add yourself as a test user). Then Credentials → Create credentials → OAuth client ID → Application type <b>Desktop app</b>.</li>
+          <li><b>Download the JSON</b> of that client (Download JSON on the credentials page).</li>
+          <li><b>Give it to gwscli</b> (use the real file name):
+            <div class="cmd"><pre>gwscli auth setup ~/Downloads/client_secret_XXXX.json</pre><button class="btn sm" type="button" data-copy>Copy</button></div></li>
+          <li><b>Sign in.</b> Meetings starts the sign-in; open the Google page it gives you and allow access.
+            <div class="acts"><button class="btn sm primary" type="button" id="gLogin">Sign in with Google</button>
+              <button class="btn sm" type="button" id="gCancel" hidden>Cancel</button></div>
+            <div class="msg info" id="gLoginMsg" role="status" aria-live="polite"></div></li>
+        </ol>
+      </div>
+
+      <div role="tabpanel" id="pane-conn" aria-labelledby="tab-conn" hidden>
+        <p class="small">Uses the Google connectors of your Claude account through Claude Code. Nothing to set up in Google Cloud, but each fetch goes through Claude and counts towards your Claude plan.</p>
+        <ol class="howto">
+          <li><b>Install Claude Code</b> and sign in (see the AI step). <span class="pill" id="ccInst">…</span></li>
+          <li><b>Connect Google</b> at <span class="mono">claude.ai</span> → Settings → Connectors: Gmail, Google Drive and Google Calendar (Docs, Sheets and Slides help too). Sign in with the same Google account.</li>
+          <li>Come back here and press <b>Check again</b>.</li>
+        </ol>
+      </div>
+
+      <fieldset style="border:0;padding:0;margin:16px 0 0">
+        <legend class="flabel" style="font-weight:550;padding:0">Which to use</legend>
+        <div class="radios" id="gsrc">
+          <label><input type="radio" name="gsrc" value="auto"><span><b>Automatic</b><span class="muted">Workspace CLI first; the Claude connector when it can't.</span></span></label>
+          <label><input type="radio" name="gsrc" value="gwscli"><span><b>Workspace CLI only</b><span class="muted">Never goes through Claude for Google.</span></span></label>
+          <label><input type="radio" name="gsrc" value="connectors"><span><b>Claude connectors only</b><span class="muted">Skip gwscli.</span></span></label>
+        </div>
+        <div class="msg" id="gsrcMsg" role="status" aria-live="polite"></div>
+      </fieldset>
+    </section>
+
+    <!-- 5 AI -->
+    <section data-step="ai" aria-labelledby="h-ai" hidden>
+      <p class="kicker">Step 5 of 6</p>
+      <h1 id="h-ai" tabindex="-1">AI for summaries</h1>
+      <p class="lead">Meetings works without AI: your notes, search, the timeline and actions you add yourself. Summaries,
+        extracted actions and prep briefs need one of these command-line tools, signed in with your own account.</p>
+      <p class="small muted">They are tried in this order; the next one takes over when one fails or hits a usage limit.</p>
+      <div id="provList"></div>
+      <div class="acts" style="margin-top:4px"><button class="btn" type="button" id="orderSave">Save this order</button></div>
+      <div class="msg" id="orderMsg" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- 6 Done -->
+    <section data-step="done" aria-labelledby="h-done" hidden>
+      <p class="kicker">Step 6 of 6</p>
+      <h1 id="h-done" tabindex="-1">You're set</h1>
+      <p class="lead">Here's what Meetings will use. Come back to <span class="mono">/setup</span> any time to change it.</p>
+      <dl class="sum" id="summary"></dl>
+      <div class="msg warn" id="restartMsg" hidden></div>
+      <div class="note"><b>Tips</b>
+        <ul style="margin:6px 0 0;padding-left:18px">
+          <li>The <code>meetings</code> command in a terminal: <code>meetings refresh</code>, <code>meetings open</code>, <code>meetings off</code> / <code>meetings on</code>.</li>
+          <li>Logs are in <span class="mono" id="logsPath">…</span></li>
+          <li>Settings → Google in the dashboard shows Google access in detail.</li>
+        </ul>
+      </div>
+      <div class="msg" id="finishMsg" role="status" aria-live="polite"></div>
+    </section>
+
+    <div class="nav">
+      <button class="btn" type="button" id="back">Back</button>
+      <span class="sp"></span>
+      <button class="link" type="button" id="skip" hidden>Skip for now</button>
+      <button class="btn primary" type="button" id="next">Continue</button>
+    </div>
+  </main>
+  <p class="foot">Everything here is saved to <span class="mono" id="cfgPath">config.json</span> on this computer.</p>
+</div>
+
+<script>
+'use strict';
+const STEPS = [
+  {id: 'welcome', label: 'Welcome'}, {id: 'you', label: 'You'}, {id: 'sources', label: 'Sources'},
+  {id: 'google', label: 'Google'}, {id: 'ai', label: 'AI'}, {id: 'done', label: 'Done'}];
+const PROV = {
+  antigravity: {name: 'Gemini (Antigravity)', tool: 'agy', hint: 'Install Google Antigravity and make sure its <code>agy</code> command is on your PATH (or set AGY_BIN), then sign in once.'},
+  codex: {name: 'Codex', tool: 'codex', hint: '<div class="cmd"><pre>npm i -g @openai/codex &amp;&amp; codex login</pre><button class="btn sm" type="button" data-copy>Copy</button></div>'},
+  claude: {name: 'Claude Code', tool: 'claude', hint: '<div class="cmd"><pre>npm i -g @anthropic-ai/claude-code</pre><button class="btn sm" type="button" data-copy>Copy</button></div>Then run <code>claude</code> once to sign in. Docs: <span class="mono">docs.claude.com/en/docs/claude-code</span>'},
+};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+let ST = null;           // /api/setup/status
+let step = 0;
+let order = [];          // llm_order being edited
+let restart = false;     // a save asked for a restart
+const touched = {};      // inputs the user typed in: never overwritten by a status refresh
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Meetings': '1'}, body: JSON.stringify(body)};
+  let r;
+  try { r = await fetch(path, opt); } catch { return {ok: false, status: 0, data: {error: 'Meetings is not answering. Is it still running?'}}; }
+  let data = {};
+  try { data = await r.json(); } catch { data = {error: `Unexpected answer (HTTP ${r.status}).`}; }
+  return {ok: r.ok, status: r.status, data};
+}
+const errText = d => d?.errors ? Object.entries(d.errors).map(([k, v]) => k === '_' ? v : `${k}: ${v}`).join(' · ') : (d?.error || 'Something went wrong.');
+function msg(el, text, kind) { el = typeof el === 'string' ? $(el) : el; el.className = 'msg' + (kind ? ' ' + kind : ''); el.textContent = text || ''; }
+
+/* ---------- steps ---------- */
+function renderProg() {
+  $('#prog').innerHTML = STEPS.map((s, i) => `<li class="${i < step ? 'done' : ''} ${i === step ? 'on' : ''}">
+    <button type="button" data-go="${i}" ${i === step ? 'aria-current="step"' : ''} aria-label="Step ${i + 1}: ${s.label}${i < step ? ' (done)' : ''}">
+      <span class="lbl">${s.label}</span><span class="n" aria-hidden="true">${i + 1}</span></button></li>`).join('');
+}
+function show(i, focus = true) {
+  step = Math.max(0, Math.min(STEPS.length - 1, i));
+  document.querySelectorAll('section[data-step]').forEach(s => { s.hidden = s.dataset.step !== STEPS[step].id; });
+  renderProg();
+  $('#back').hidden = step === 0;
+  $('#skip').hidden = STEPS[step].id !== 'google';
+  $('#next').textContent = step === 0 ? 'Get started' : step === STEPS.length - 1 ? 'Open dashboard' : 'Continue';
+  if (history.replaceState) history.replaceState(null, '', '#' + STEPS[step].id);
+  if (STEPS[step].id === 'google') googleWatch();
+  if (STEPS[step].id === 'done') renderSummary();
+  if (focus) $('#h-' + STEPS[step].id)?.focus();
+  window.scrollTo({top: 0});
+}
+
+async function next() {
+  const id = STEPS[step].id;
+  const btn = $('#next');
+  if (id === 'you') { btn.disabled = true; const ok = await saveYou(); btn.disabled = false; if (!ok) return; }
+  if (id === 'ai' && orderDirty()) { btn.disabled = true; const ok = await saveOrder(); btn.disabled = false; if (!ok) return; }
+  if (id === 'done') return finish();
+  show(step + 1);
+}
+
+/* ---------- status ---------- */
+async function loadStatus(refresh) {
+  const r = await api('/api/setup/status' + (refresh ? '?refresh=1' : ''));
+  if (!r.ok) { msg('#envMsg', errText(r.data), 'err'); return; }
+  ST = r.data;
+  fill();
+}
+function fill() {
+  const s = ST, set = s.settings || {};
+  $('#hdrState').textContent = s.setup_done ? 'Settings' : 'Setup';
+  const env = [`${s.os}`, `Python ${s.python}`];
+  $('#envLine').textContent = 'This computer: ' + env.join(' · ');
+  const problems = [];
+  if (!s.python_ok) problems.push('Meetings needs Python 3.10 or newer.');
+  if (!s.app_home.writable) problems.push(`Can't write to ${s.app_home.path}.`);
+  if (s.config.error) problems.push(s.config.error);
+  msg('#envMsg', problems.join(' '), problems.length ? 'err' : '');
+  $('#cfgPath').textContent = s.config.path;
+  // You
+  if (!touched.me) $('#me').value = set.me || '';
+  if (!touched.dataDir) $('#dataDir').value = set.data_dir || s.notes.path;
+  $('#tz').textContent = s.timezone || 'Unknown';
+  // Sources
+  const an = s.anarlog || {};
+  pill('#srcAnarlog', !an.supported ? ['Mac only', ''] : an.detected ? ['Detected', 'ok'] : ['Not found', '']);
+  $('#anarlogMore').innerHTML = !an.supported ? 'Anarlog runs on macOS only.'
+    : an.detected ? (an.db_exists ? 'Recordings will be exported automatically.' : 'Anarlog is installed; record a meeting and it shows up here.')
+    : 'Install it with Homebrew, open it once and allow the microphone and system audio:<div class="cmd"><pre>brew install --cask anarlog</pre><button class="btn sm" type="button" data-copy>Copy</button></div>';
+  $('#dropPath').textContent = s.watch_folder.path;
+  pill('#srcDrop', s.watch_folder.exists ? ['Ready', 'ok'] : s.watch_folder.writable ? ['Created when needed', ''] : ['Not writable', 'bad']);
+  demoUI(s.demo);
+  // Google basics
+  const t = s.tools || {};
+  pill('#gwsInst', t.gwscli?.installed ? [`Installed ${t.gwscli.version ? 'v' + t.gwscli.version.split('.').slice(0, 3).join('.') : ''}`, 'ok'] : ['Not installed', 'warn']);
+  pill('#ccInst', t.claude?.installed ? ['Installed', 'ok'] : ['Not installed', 'warn']);
+  const src = set.google_source || s.defaults.google_source;
+  document.querySelectorAll('#gsrc input').forEach(x => { if (!touched.gsrc) x.checked = x.value === src; });
+  if (s.google) googleUI(s.google);
+  // AI
+  if (!order.length || !touched.order) order = String(set.llm_order || s.defaults.llm_order).split(',').filter(p => PROV[p]);
+  for (const p of s.providers) if (!order.includes(p) && PROV[p]) order.push(p);
+  renderProviders();
+  $('#logsPath').textContent = s.logs || '';
+  if (STEPS[step].id === 'done') renderSummary();
+}
+function pill(sel, [text, kind]) { const el = $(sel); el.textContent = text; el.className = 'pill' + (kind ? ' ' + kind : ''); }
+
+/* ---------- step 2: you ---------- */
+['me', 'dataDir'].forEach(id => $('#' + id).addEventListener('input', () => { touched[id] = true; $('#' + id).removeAttribute('aria-invalid'); }));
+$('#ddReset').addEventListener('click', () => { $('#dataDir').value = ST?.defaults?.data_dir || ''; touched.dataDir = true; $('#dataDir').focus(); });
+$('#youForm').addEventListener('submit', e => { e.preventDefault(); next(); });
+async function saveYou() {
+  const me = $('#me').value.trim(), dd = $('#dataDir').value.trim();
+  $('#meErr').textContent = ''; $('#ddErr').textContent = '';
+  if (!me) { $('#meErr').textContent = 'Please enter your name.'; $('#me').setAttribute('aria-invalid', 'true'); $('#me').focus(); return false; }
+  const body = {me};
+  const cur = ST?.settings?.data_dir || ST?.notes?.path || '';
+  if (dd && dd !== cur) body.data_dir = dd;
+  msg('#youMsg', 'Saving…', 'info');
+  const r = await api('/api/setup/config', body);
+  if (!r.ok) {
+    const e = r.data.errors || {};
+    if (e.me) { $('#meErr').textContent = e.me; $('#me').setAttribute('aria-invalid', 'true'); }
+    if (e.data_dir) { $('#ddErr').textContent = e.data_dir; $('#dataDir').setAttribute('aria-invalid', 'true'); }
+    msg('#youMsg', e.me || e.data_dir ? 'Please fix the field above.' : errText(r.data), 'err');
+    return false;
+  }
+  afterSave(r.data);
+  msg('#youMsg', r.data.restart_required ? 'Saved. The new notes folder is used after Meetings restarts.' : 'Saved.', r.data.restart_required ? 'warn' : '');
+  return true;
+}
+function afterSave(d) {
+  if (d.restart_required) restart = true;
+  if (ST && d.settings) ST.settings = d.settings;
+}
+
+/* ---------- step 3: demo ---------- */
+function demoUI(d) {
+  d = d || {};
+  const loaded = d.loaded === true, hidden = !!d.hidden;
+  pill('#srcDemo', !d.available ? ['Not available', ''] : loaded ? (hidden ? ['Loaded · hidden', ''] : ['Loaded', 'ok']) : d.loaded === false ? ['Not loaded', ''] : ['Unknown', '']);
+  $('#demoLoad').hidden = !d.available || loaded;
+  $('#demoHide').hidden = !(d.available && (loaded || d.loaded === null)) || hidden;
+  $('#demoShow').hidden = !hidden;
+  if (!d.available) msg('#demoMsg', 'Demo meetings are not included in this copy.', 'info');
+}
+async function demo(action, btn) {
+  btn.disabled = true;
+  msg('#demoMsg', action === 'load' ? 'Loading demo meetings… (up to a minute)' : 'Saving…', 'info');
+  const r = await api('/api/setup/demo', {action});
+  btn.disabled = false;
+  if (!r.ok) return msg('#demoMsg', errText(r.data), 'err');
+  if (r.data.demo && ST) { ST.demo = r.data.demo; demoUI(r.data.demo); }
+  if (r.data.settings && ST) ST.settings = r.data.settings;
+  msg('#demoMsg', action === 'load' ? 'Demo meetings loaded. Hide them any time.' : action === 'hide' ? 'Demo meetings are hidden.' : 'Demo meetings are shown.');
+}
+$('#demoLoad').addEventListener('click', e => demo('load', e.currentTarget));
+$('#demoHide').addEventListener('click', e => demo('hide', e.currentTarget));
+$('#demoShow').addEventListener('click', e => demo('show', e.currentTarget));
+
+/* ---------- step 4: google ---------- */
+let gTimer = null, lTimer = null;
+function googleUI(g) {
+  const gw = g.gwscli || {}, cn = g.connectors || {};
+  if (!g.checked_at && g.checking) { $('#gStatus').innerHTML = '<span class="muted">Checking Gmail, Drive, Calendar… (about 15 seconds)</span>'; }
+  else if (g.ok === false) { $('#gStatus').textContent = 'Could not check: ' + (g.error || ''); }
+  else {
+    const cOk = Object.values(cn.services || {}).filter(Boolean).length;
+    const lines = [
+      `<div><b>Workspace CLI:</b> ${!gw.installed ? '<span class="pill warn">Not installed</span>' : gw.signed_in ? `<span class="pill ok">Signed in</span> ${esc(gw.name || gw.account || '')}` : '<span class="pill warn">Not signed in</span>'}</div>`,
+      `<div style="margin-top:4px"><b>Claude connectors:</b> ${cn.installed === false ? '<span class="pill warn">Claude Code not installed</span>' : cn.error ? `<span class="pill warn">${esc(cn.error)}</span>` : `<span class="pill ${cOk >= 3 ? 'ok' : cOk ? 'warn' : ''}">${cOk} of 6 connected</span>`}</div>`,
+      `<div class="muted" style="margin-top:4px">${g.checking ? 'Checking again…' : g.checked_at ? 'Checked ' + new Date(g.checked_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : ''}</div>`];
+    $('#gStatus').innerHTML = lines.join('');
+  }
+  const ok = (gw.signed_in) || Object.values(cn.services || {}).some(Boolean);
+  pill('#srcGoogle', ok ? ['Connected', 'ok'] : ['Needs Google', '']);
+  $('#gLogin').textContent = gw.signed_in ? 'Sign in again' : 'Sign in with Google';
+}
+async function googlePoll(refresh) {
+  clearTimeout(gTimer);
+  const r = await api('/api/setup/google' + (refresh ? '?refresh=1' : ''));
+  if (r.ok) { if (ST) ST.google = r.data; googleUI(r.data); if (r.data.checking) gTimer = setTimeout(() => googlePoll(false), 3000); }
+  else $('#gStatus').textContent = errText(r.data);
+}
+function googleWatch() { if (!ST?.google || ST.google.checking) googlePoll(false); }
+$('#gRecheck').addEventListener('click', () => { $('#gStatus').innerHTML = '<span class="muted">Checking…</span>'; googlePoll(true); });
+
+function loginUI(l) {
+  const busy = l.state === 'starting' || l.state === 'waiting';
+  $('#gLogin').disabled = busy; $('#gCancel').hidden = !busy;
+  const el = $('#gLoginMsg');
+  if (l.state === 'starting') msg(el, 'Preparing the Google sign-in page… (about 30 seconds)', 'info');
+  else if (l.state === 'waiting' && l.url) {
+    el.className = 'msg info';
+    el.innerHTML = `The sign-in page is ready. <a class="btn sm primary" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="margin:6px 0">Open Google sign-in</a><br>
+      Choose your account and allow access; this page updates when you're done. <button class="link" type="button" data-copytxt="${esc(l.url)}">Copy link</button>`;
+  } else if (l.state === 'done') { msg(el, 'Signed in. Checking access…', ''); googlePoll(true); }
+  else if (l.state === 'failed') msg(el, "Sign-in didn't finish: " + (l.error || 'unknown error'), 'err');
+  else msg(el, '', 'info');
+}
+async function loginPoll(start) {
+  clearTimeout(lTimer);
+  const r = start ? await api('/api/setup/google-login', {}) : await api('/api/setup/google-login');
+  const l = r.ok ? r.data : {state: 'failed', error: errText(r.data)};
+  loginUI(l);
+  if (l.state === 'starting' || l.state === 'waiting') lTimer = setTimeout(() => loginPoll(false), 2000);
+}
+$('#gLogin').addEventListener('click', () => loginPoll(true));
+$('#gCancel').addEventListener('click', async () => { await api('/api/setup/google-login', {cancel: true}); loginPoll(false); });
+
+document.querySelectorAll('#gsrc input').forEach(x => x.addEventListener('change', async () => {
+  touched.gsrc = true;
+  msg('#gsrcMsg', 'Saving…', 'info');
+  const r = await api('/api/setup/config', {google_source: x.value});
+  if (!r.ok) return msg('#gsrcMsg', errText(r.data), 'err');
+  afterSave(r.data); msg('#gsrcMsg', 'Saved.');
+}));
+// tabs (arrow keys move between them)
+const tabs = [...document.querySelectorAll('[role=tab]')];
+function selTab(t) {
+  tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; });
+}
+tabs.forEach((t, i) => {
+  t.addEventListener('click', () => selTab(t));
+  t.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; selTab(n); n.focus(); e.preventDefault();
+  });
+});
+
+/* ---------- step 5: AI ---------- */
+function orderDirty() { return order.join(',') !== String(ST?.settings?.llm_order || ST?.defaults?.llm_order || ''); }
+const provRes = {};  // provider -> {kind, text}
+function renderProviders() {
+  if (!ST) return;
+  const t = ST.tools || {};
+  $('#provList').innerHTML = order.map((p, i) => {
+    const P = PROV[p], tool = t[P.tool] || {}, r = provRes[p];
+    return `<div class="box prov" data-prov="${p}">
+      <div class="order">
+        <button class="btn sm icon" type="button" data-move="-1" aria-label="Move ${esc(P.name)} up" ${i === 0 ? 'disabled' : ''}>↑</button>
+        <span class="rank" aria-hidden="true">${i + 1}</span>
+        <button class="btn sm icon" type="button" data-move="1" aria-label="Move ${esc(P.name)} down" ${i === order.length - 1 ? 'disabled' : ''}>↓</button>
+      </div>
+      <div>
+        <h2>${esc(P.name)} ${tool.installed ? `<span class="pill ok">Installed${tool.version ? ' ' + esc(tool.version) : ''}</span>` : '<span class="pill">Not installed</span>'}</h2>
+        ${tool.installed ? `<div class="small muted mono" style="overflow-wrap:anywhere">${esc(tool.path)}</div>` : `<div class="small">${P.hint}</div>`}
+        <div class="acts">
+          <button class="btn sm" type="button" data-check>Check</button>
+          <button class="btn sm" type="button" data-test ${tool.installed ? '' : 'disabled'}>Test with a tiny request</button>
+          <span class="small muted">The test makes one real request and uses a few tokens.</span>
+        </div>
+        ${r ? `<div class="msg ${r.kind}" role="status">${esc(r.text)}</div>` : ''}
+      </div></div>`;
+  }).join('');
+}
+$('#provList').addEventListener('click', async e => {
+  const box = e.target.closest('[data-prov]'); if (!box) return;
+  const p = box.dataset.prov, b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.move) {
+    const i = order.indexOf(p), j = i + Number(b.dataset.move);
+    if (j < 0 || j >= order.length) return;
+    [order[i], order[j]] = [order[j], order[i]]; touched.order = true;
+    renderProviders(); msg('#orderMsg', orderDirty() ? 'Order changed: save it, or press Continue.' : '', 'info');
+    document.querySelector(`[data-prov="${p}"] [data-move="${b.dataset.move}"]:not(:disabled)`)?.focus()
+      || document.querySelector(`[data-prov="${p}"] [data-move]:not(:disabled)`)?.focus();
+    return;
+  }
+  const real = b.hasAttribute('data-test');
+  if (!real && !b.hasAttribute('data-check')) return;
+  provRes[p] = {kind: 'info', text: real ? 'Sending a tiny request… (up to a minute)' : 'Checking…'}; renderProviders();
+  const r = await api('/api/setup/test-ai', {provider: p, real});
+  const d = r.data || {};
+  provRes[p] = !r.ok ? {kind: 'err', text: errText(d)}
+    : d.ok ? {kind: '', text: d.mode === 'request' ? `Works: answered in ${d.seconds} s.` : `Found ${d.version ? 'version ' + d.version : ''}. Use "Test" to check it's signed in.`}
+    : {kind: 'err', text: d.installed === false ? 'Not installed.' : (d.error || 'Failed.')};
+  renderProviders();
+});
+async function saveOrder() {
+  msg('#orderMsg', 'Saving…', 'info');
+  const r = await api('/api/setup/config', {llm_order: order});
+  if (!r.ok) { msg('#orderMsg', errText(r.data), 'err'); return false; }
+  afterSave(r.data); touched.order = false; msg('#orderMsg', 'Order saved.'); return true;
+}
+$('#orderSave').addEventListener('click', saveOrder);
+
+/* ---------- step 6: done ---------- */
+function renderSummary() {
+  if (!ST) return;
+  const s = ST, set = s.settings || {}, g = s.google || {}, gw = g.gwscli || {}, t = s.tools || {};
+  const cOk = Object.values(g.connectors?.services || {}).filter(Boolean).length;
+  const ai = order.filter(p => t[PROV[p].tool]?.installed).map(p => PROV[p].name);
+  const rows = [
+    ['Name', set.me || '<span class="muted">not set</span>'],
+    ['Notes folder', set.data_dir || s.notes.path],
+    ['Sources', [s.anarlog?.detected ? 'Anarlog' : '', (gw.signed_in || cOk) ? 'Google Meet notes' : '', 'Drop folder', s.demo?.loaded && !s.demo?.hidden ? 'Demo meetings' : ''].filter(Boolean).join(', ')],
+    ['Google', gw.signed_in ? `Workspace CLI${gw.account ? ' (' + gw.account + ')' : ''}` + (cOk ? ` + ${cOk} Claude connectors` : '') : cOk ? `${cOk} Claude connectors` : 'Not connected (optional)'],
+    ['AI', ai.length ? ai.join(' → ') : 'None yet: notes, search and your own actions still work'],
+  ];
+  $('#summary').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${k === 'Name' && !set.me ? v : esc(v)}</dd>`).join('');
+  const rm = $('#restartMsg');
+  rm.hidden = !restart;
+  rm.innerHTML = restart ? 'Restart Meetings so the new notes folder or port takes effect: <code>meetings off</code> then <code>meetings on</code>.' : '';
+}
+async function finish() {
+  const b = $('#next'); b.disabled = true;
+  msg('#finishMsg', 'Finishing…', 'info');
+  const r = await api('/api/setup/finish', {});
+  b.disabled = false;
+  if (!r.ok) return msg('#finishMsg', errText(r.data), 'err');
+  location.href = r.data.url || '/';
+}
+
+/* ---------- shared ---------- */
+document.addEventListener('click', async e => {
+  const go = e.target.closest('[data-go]');
+  if (go) return show(Number(go.dataset.go));
+  const c = e.target.closest('[data-copy],[data-copytxt]');
+  if (!c) return;
+  const sel = c.getAttribute('data-copy');
+  const text = c.hasAttribute('data-copytxt') ? c.dataset.copytxt : (sel ? $(sel) : c.parentElement.querySelector('pre'))?.textContent || '';
+  try { await navigator.clipboard.writeText(text); }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch { /* nothing */ } ta.remove(); }
+  const old = c.textContent; c.textContent = 'Copied'; setTimeout(() => { c.textContent = old; }, 1400);
+});
+$('#next').addEventListener('click', next);
+$('#back').addEventListener('click', () => show(step - 1));
+$('#skip').addEventListener('click', () => show(step + 1));
+
+const start = STEPS.findIndex(s => '#' + s.id === location.hash);
+show(start >= 0 ? start : 0, false);
+loadStatus(false).then(() => { if (start < 0 && ST?.setup_done) show(1, false); });
+</script>
+</body>
+</html>
