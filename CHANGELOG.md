@@ -6,8 +6,11 @@ Your Google Calendar on the dashboard, and Windows checked end to end.
 
 - **Google Calendar:** Today, Upcoming and meeting prep now show your Google Calendar, not only the calendars switched
   on inside Anarlog (and on Windows and Linux, where there was no calendar at all). Read-only, through the Workspace
-  CLI when it's set up (every 10 minutes, no AI) or Claude's Google Calendar connector (one small Claude call an hour).
-  A meeting in both calendars shows once.
+  CLI when it's set up (every 30 minutes, no AI) or Claude's Google Calendar connector (one Claude call an hour).
+  A meeting in both calendars shows once. Google refuses a whole request when one event in it is restricted by your
+  organisation's DLP policy, so days are fetched one by one and a refused window is split down to half an hour: only
+  the restricted meetings themselves are missing.
+- **Installer:** two runs in the same second no longer stop with "already exists; run again in a second".
 - **Google Meet notes through Claude:** without the Workspace CLI, the search asked Claude for every doc's content
   snippet too and could come back empty; it now asks for titles only, newest first.
 - **One week back:** the calendar syncs a week back and a week ahead, Google Meet notes a week back.

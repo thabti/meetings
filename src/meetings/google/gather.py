@@ -227,8 +227,8 @@ def chat(keywords, start, end, limit=15):
 def calendar(terms, start, end, limit=12):
     found = {}
     for term in terms:
-        kind, d = workspace.run("calendar", "list_events", {"fullText": term, "startTime": f"{start:%Y-%m-%d}T00:00:00Z",
-                                                            "endTime": f"{end:%Y-%m-%d}T23:59:59Z", "pageSize": 25}, timeout=90)
+        kind, d = workspace.run("calendar", "list_events", {"fullText": term, "startTime": f"{start:%Y-%m-%d}T00:00:00",
+                                                            "endTime": f"{end:%Y-%m-%d}T23:59:59", "pageSize": 25}, timeout=90)
         if kind != "ok" or not isinstance(d, dict):
             continue
         for e in d.get("events") or []:

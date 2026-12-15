@@ -64,10 +64,10 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(info["google"], 2)
 
     def test_fresh_depends_on_the_route(self):
-        recent = {"fetched_at": (dt.datetime.now().astimezone() - dt.timedelta(minutes=20)).isoformat()}
+        recent = {"fetched_at": (dt.datetime.now().astimezone() - dt.timedelta(minutes=40)).isoformat()}
         with mock.patch.object(jobs, "newest_json", return_value=recent):
             self.assertTrue(gc.fresh("claude"))     # hourly through Claude
-            self.assertFalse(gc.fresh("gwscli"))    # every 10 minutes with the Workspace CLI
+            self.assertFalse(gc.fresh("gwscli"))    # every 30 minutes with the Workspace CLI
         with mock.patch.object(jobs, "newest_json", return_value=None):
             self.assertFalse(gc.fresh("claude"))
 
