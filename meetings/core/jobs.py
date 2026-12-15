@@ -58,6 +58,14 @@ def _install_stop_handlers():
             signal.signal(sig, _on_stop)
 
 
+def _inside(path, base):
+    base = os.path.abspath(base)
+    try:
+        return os.path.commonpath([path, base]) == base
+    except ValueError:   # different drives (Windows), or mixed absolute/relative
+        return False
+
+
 def work_dir(cwd=None):
     """A folder a child process can start in. Windows refuses to start a process in a folder that is missing
     ("NotADirectoryError: [WinError 267] The directory name is invalid"), so a missing one is created, and a POSIX
@@ -67,8 +75,7 @@ def work_dir(cwd=None):
     if os.path.isdir(cwd):
         return cwd
     full = os.path.abspath(cwd)
-    ours = any(os.path.commonpath([full, os.path.abspath(base)]) == os.path.abspath(base)
-               for base in (paths.CACHE, paths.APP_HOME) if base)
+    ours = any(_inside(full, base) for base in (paths.CACHE, paths.APP_HOME) if base)
     if ours:   # our own work folders are made on first use; nothing is created anywhere else
         try:
             os.makedirs(full, exist_ok=True)
