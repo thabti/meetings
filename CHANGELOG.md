@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.7 (2026-12-15)
+
+- **Simpler meeting header:** one quiet line under the title: date and time · status · project · people. Changing the
+  project, connecting related meetings, the location and the other tools are in the ⋯ menu. The project name opens
+  the project.
+- **Simpler project header:** name, then status · stage · category · lead. Rename, Edit, Pin and the rest are in ⋯;
+  when Email, Drive and Chat were last checked shows on the Refresh project button.
+
 ## 1.2.6 (2026-12-15)
 
 - **Meetings no longer mixed up:** an upcoming meeting's "Last time", "Open from last time" and project came from
