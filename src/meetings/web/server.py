@@ -1647,6 +1647,20 @@ def _lighten(full):
     return light
 
 
+def calendar_at_start():
+    """When the dashboard starts, queue a Google Calendar fetch if the last one is old, so today's meetings show
+    without waiting for the 5-minute sync (the job fetches today first, then the fortnight)."""
+    try:
+        from meetings.core import taskq
+        from meetings.sources import google_calendar
+        how = google_calendar.route()
+        if how and not google_calendar.fresh(how):
+            taskq.enqueue([["google_calendar.py"]], priority=taskq.P1, reason="dashboard started",
+                          label="Google Calendar")
+    except Exception as ex:  # noqa: BLE001 - never stop the dashboard over this
+        print(f"calendar at start: {ex}", flush=True)
+
+
 def cached_data():
     key = data_key()
     with DATA_LOCK:
@@ -2397,4 +2411,5 @@ if __name__ == "__main__":
     threading.Thread(target=net_watch, daemon=True).start()
     if os.environ.get("MEETINGS_QUEUE_RUNNER", "1") != "0":  # one runner per data folder (test servers set 0)
         threading.Thread(target=queue_runner, daemon=True).start()
+        threading.Thread(target=calendar_at_start, daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()

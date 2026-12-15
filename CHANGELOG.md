@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.5 (2026-12-15)
+
+- **Today's meetings first:** the Google Calendar fetch saves today on its own before the rest of the fortnight, so
+  the open dashboard shows today's meetings minutes sooner (it reloads by itself when a fetch lands).
+- **Right away:** the dashboard queues a calendar fetch when it starts, instead of waiting for the 5-minute sync.
+
 ## 1.2.4 (2026-12-15)
 
 - **Says why Google Calendar or Meet notes are missing:** without the Workspace CLI both go through Claude's Google

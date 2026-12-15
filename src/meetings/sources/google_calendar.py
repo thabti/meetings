@@ -156,7 +156,7 @@ def route():
 def fresh(how):
     """True when the newest fetch is recent enough for this route."""
     last = jobs.newest_json(KIND, KEY)
-    if not last:
+    if not last or last.get("partial"):   # a today-only copy: the full fetch is still due
         return False
     try:
         at = dt.datetime.fromisoformat(last.get("fetched_at", ""))
@@ -182,18 +182,39 @@ def main():
             print("calendar: a fetch is already running (through Claude it takes a few minutes)")
             return
         try:
-            raw = fetch_gwscli(lo, hi) if how == "gwscli" else None
-            if raw is None:
-                how, raw = "claude", fetch_claude(lo, hi)
+            # today first, saved at once: the open dashboard shows today's meetings within seconds (gwscli) or about
+            # a minute (Claude), while the rest of the fortnight is still being fetched
+            how, raw = fetch(how, today, today)
+            save(how, today, today, normalize(raw), partial=True)
+            how, raw = fetch(how, lo, hi)
         except Exception as ex:   # noqa: BLE001 - recorded and shown under "Needs attention"
             failures.record("calendar", KEY, str(ex), "Google Calendar")
             print(f"calendar: failed: {ex}", file=sys.stderr)
             sys.exit(1)
         events = normalize(raw)
-        path = jobs.write_new_json(KIND, KEY, {"fetched_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
-                                               "source": how, "from": f"{lo}", "to": f"{hi}", "events": events})
+        path = save(how, lo, hi, events)
         failures.record("calendar", KEY)
         print(f"calendar: {len(events)} events from Google Calendar ({how}) -> {path}")
+
+
+def fetch(how, lo, hi):
+    """(route used, raw events). The Workspace CLI first when that's the route, Claude when it isn't (or it's gone)."""
+    raw = fetch_gwscli(lo, hi) if how == "gwscli" else None
+    if raw is None:
+        return "claude", fetch_claude(lo, hi)
+    return how, raw
+
+
+def save(how, lo, hi, events, partial=False):
+    """A new Digests/calendar file. A partial (today-only) one keeps the other days from the previous copy, so the
+    page doesn't lose them while the full fetch runs."""
+    if partial:
+        prev = jobs.newest_json(KIND, KEY) or {}
+        days = {f"{lo + dt.timedelta(days=n)}" for n in range((hi - lo).days + 1)}
+        events = [e for e in prev.get("events") or [] if str(e.get("start", ""))[:10] not in days] + events
+    return jobs.write_new_json(KIND, KEY, {"fetched_at": dt.datetime.now().astimezone().isoformat(timespec="seconds"),
+                                           "source": how, "from": f"{lo}", "to": f"{hi}", "partial": partial,
+                                           "events": events[:MAX_EVENTS * 2]})
 
 
 if __name__ == "__main__":
