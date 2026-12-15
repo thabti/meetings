@@ -217,8 +217,8 @@ body:has(.ppitem .psq:hover) #pinTip footer::after { content: "Click the square 
 .meta.hmeta { gap: 0; font-size: 13px; flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
 .hmeta > span { display: inline-flex; align-items: center; flex: none; }
 .hmeta > span:has(.hproj) { flex: 0 1 auto; min-width: 0; overflow: hidden; }   /* project: shrinks after the people */
-.hmeta > span:has(.attendees) { flex: 0 100 auto; min-width: 0; overflow: hidden; }            /* people: shrink first */
-.hproj .projectDot { margin: 0; flex: none; }
+.hmeta > span:has(.attendees) { flex: 0 100 auto; min-width: 70px; overflow: hidden; }            /* people: shrink first */
+.hproj .projectDot { margin: 0; flex: none; } .hproj + .hproj { margin-left: 10px; }
 .hmeta .hproj, .hmeta .attendees { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .hmeta > span + span::before { content: '·'; margin: 0 7px; color: var(--muted); }
 .hmeta .tag { margin-right: 0; }
@@ -629,7 +629,7 @@ details.brief .sub { font-size: 10.5px; font-weight: 600; text-transform: upperc
 .dsa:hover:not(:disabled) { background: var(--soft); color: var(--text); } .dsa:disabled { opacity: .3; cursor: default; }
 .dsd { flex: none; display: flex; flex-direction: column; align-items: flex-start; padding: 0 6px; font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.15; min-width: 84px; text-align: left; }
 .dsd span { font-size: 11px; font-weight: 400; color: var(--muted); } .dsd.today { color: var(--accent); } .dsd:hover { text-decoration: underline; text-underline-offset: 2px; }
-.dsl { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; padding: 2px; } .dsl::-webkit-scrollbar { display: none; }
+.dsl { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; padding: 2px 18px; scroll-padding: 0 18px; } .dsl::-webkit-scrollbar { display: none; }
 .dsl { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); }
 .dsc { flex: none; display: inline-flex; align-items: center; gap: 6px; max-width: 240px; height: 32px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: 12.5px; color: var(--text-2); }
 .dsc:hover { border-color: var(--text-2); color: var(--text); } .dsc .dst { font-variant-numeric: tabular-nums; color: var(--muted); flex: none; } .dsc .dsn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1271,11 +1271,17 @@ function itemsOn(day) {
 }
 const isNew = m => seen && !seen.includes(m.id);
 function markSeen(id) { if (seen && !seen.includes(id)) { seen.push(id); store('mtg-seen', seen); } }
+/* today's meeting: the one going on now, else today's latest that started, else today's next one, else the last before */
 function defaultSel() {
   const t = D.today, hm = nowHM();
   const live = (D.events || []).find(e => e.date === t && !e.all_day && e.start <= hm && (e.end || '99') > hm);
-  if (live) return hasNote(live) ? {kind: 'note', id: (noteById(live.session_id) || D.meetings.find(m => m.date === t && norm(m.title) === norm(live.title))).id} : {kind: 'event', id: live.id};
-  const last = [...D.meetings].sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start))[0];
+  if (live) { const n = hasNote(live) && (noteById(live.session_id) || D.meetings.find(m => m.date === t && norm(m.title) === norm(live.title)));
+    return n ? {kind: 'note', id: n.id} : {kind: 'event', id: live.id}; }
+  const notes = chrono(), started = notes.filter(m => m.date === t && (m.start || '00:00') <= hm).pop();
+  if (started) return {kind: 'note', id: started.id};
+  const next = (D.events || []).filter(e => e.date === t && !e.all_day && e.start && e.start > hm).sort((a, b) => a.start.localeCompare(b.start))[0];
+  if (next) return {kind: 'event', id: next.id};
+  const last = notes.filter(m => m.date <= t).pop();
   return last ? {kind: 'note', id: last.id} : null;
 }
 
@@ -1371,16 +1377,30 @@ function dayStrip() {  // meetings view: that day's meetings as chips under the 
   return `<nav class="dstrip" aria-label="Meetings of the day">
     <button class="dsa" data-mnav="-1" ${!prev ? 'disabled' : ''} title="${esc(prev ? 'Previous: ' + meetTitle(prev) + ' (←)' : 'No earlier meeting')}" aria-label="Previous meeting">‹</button>
     <button class="dsd ${isToday ? 'today' : ''}" data-day="${esc(x.date)}" title="Show ${esc(x.date)} in the calendar · ⇧← / ⇧→ to change day">${esc(dayLbl)}<span>${day.length} meeting${day.length === 1 ? '' : 's'}</span></button>
-    <div class="dsl">${day.map(chip).join('')}</div>
+    <div class="dsl" data-day="${esc(x.date)}">${day.map(chip).join('')}</div>
     <button class="dsa" data-mnav="1" ${!next ? 'disabled' : ''} title="${esc(next ? 'Next: ' + meetTitle(next) + ' (→)' : 'No later meeting')}" aria-label="Next meeting">›</button>
     <button class="btn2 dstd" data-gotoday ${isToday ? 'disabled' : ''} title="Today: the meeting going on now, or the last one (T)">Today</button></nav>`;
 }
-function stripCenter() { const l = $('.dstrip .dsl'), c = l?.querySelector('.dsc.on'); if (c) l.scrollLeft = c.offsetLeft - l.clientWidth / 2 + c.clientWidth / 2; }
+/* the page re-renders often (new data, details loading): the strip keeps where it was. It scrolls only when another
+   meeting is chosen and that chip is out of view (smoothly within a day, at once on a new day). */
+let stripAt = {day: '', sel: '', left: 0};
+function stripCenter() {
+  const l = $('.dstrip .dsl'), c = l?.querySelector('.dsc.on'); if (!l || !c) return;
+  const day = l.dataset.day, sel = c.dataset.mjump, sameDay = stripAt.day === day;
+  l.style.scrollBehavior = 'auto';
+  if (sameDay) l.scrollLeft = stripAt.left;
+  const pad = 24, out = c.offsetLeft < l.scrollLeft + pad || c.offsetLeft + c.offsetWidth > l.scrollLeft + l.clientWidth - pad;
+  if ((!sameDay || stripAt.sel !== sel) && out) {
+    const to = Math.max(0, c.offsetLeft - l.clientWidth / 2 + c.offsetWidth / 2);
+    if (sameDay) l.scrollTo({left: to, behavior: 'smooth'}); else l.scrollLeft = to;
+  }
+  stripAt = {day, sel, left: l.scrollLeft};
+  l.onscroll = () => { stripAt.left = l.scrollLeft; };
+}
 function goToday() {
-  const all = chrono(), now = nowHM(), td = all.filter(m => m.date === D.today);
-  const m = td.filter(x => (x.start || '00:00') <= now).pop() || td[0] || all.filter(x => x.date < D.today).pop();
+  const m = defaultSel();
   S.day = D.today; S.tab = 'meetings';
-  if (m) S.sel = {kind: 'note', id: m.id};
+  if (m) S.sel = m;
   render(); $('#main').scrollTop = 0;
 }
 /* the series a meeting belongs to: the same or a very similar title, oldest first */
@@ -2157,7 +2177,7 @@ const meetingMenu = html => `<details class="meetingMenu"><summary class="btn2" 
 const menuAnchor = a => a.closest('.meetingMenu')?.querySelector('summary') || a;
 /* the meeting header: one quiet line (date · time · status · project · people); everything you change lives in ⋯ */
 const headMeta = parts => `<div class="meta hmeta">${parts.filter(Boolean).map(x => `<span>${x}</span>`).join('')}</div>`;
-const headProjects = projects => projects.map(p => `<button class="hproj" data-proj="${esc(p.name)}" title="Open ${esc(p.name)}">${projectDot(p)}${esc(p.name)}</button>`).join(', ');
+const headProjects = projects => projects.map(p => `<button class="hproj" data-proj="${esc(p.name)}" title="Open ${esc(p.name)}">${projectDot(p)}${esc(p.name)}</button>`).join('');
 const headMenuItems = (kind, x, projects) => { const n = linksOf(x).length;
   return `<button class="mi" data-mp-kind="${kind}" data-mp-id="${esc(x.id)}" aria-haspopup="dialog" aria-expanded="false">${projects.length ? 'Change project…' : 'Add to a project…'}</button>
     <button class="mi" data-ml-kind="${kind}" data-ml-id="${esc(x.id)}" aria-haspopup="dialog" aria-expanded="false" title="Their context is shared with this one">${n ? `Connected meetings (${n})…` : 'Connect related meetings…'}</button>`; };
@@ -5344,6 +5364,7 @@ document.addEventListener('click', e => {
     post('/api/prep', {event_id: el.dataset.prep}); clearInterval(window._prepT);
     window._prepT = setInterval(async () => { await load(); const x = evById(el.dataset.prep); if (!x || x.prep !== 'running') clearInterval(window._prepT); }, 5000); return; }
   if (el.dataset.tab === 'settings') BK = null;
+  if (el.dataset.tab === 'meetings') return goToday();   // Meetings always opens on today's meeting
   if (el.dataset.tab) { S.tab = el.dataset.tab; if (S.tab === 'projects') S.proj = null; if (S.tab === 'home') S.hv = 'brief'; }
   else if (el.dataset.open) { const [kind, ...r] = el.dataset.open.split(':'); S.sel = {kind, id: r.join(':')}; S.tab = 'meetings';
     const x = kind === 'note' ? noteById(S.sel.id) : evById(S.sel.id); if (x) S.day = x.date; $('#q').value = ''; $('#main').scrollTop = 0; }

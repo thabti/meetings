@@ -7,6 +7,10 @@
   the project.
 - **Simpler project header:** name, then status · stage · category · lead. Rename, Edit, Pin and the rest are in ⋯;
   when Email, Drive and Chat were last checked shows on the Refresh project button.
+- **Meetings opens on today:** Meetings in the sidebar (and Today, or T) goes to the meeting on now, else today's
+  latest, else today's next one.
+- **Steady meeting strip:** the row of the day's meetings keeps its place when the page refreshes, and scrolls only
+  when the meeting you pick is out of view (it used to slide back from the start on every refresh).
 
 ## 1.2.6 (2026-12-15)
 
