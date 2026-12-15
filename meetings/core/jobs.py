@@ -58,14 +58,35 @@ def _install_stop_handlers():
             signal.signal(sig, _on_stop)
 
 
+def work_dir(cwd=None):
+    """A folder a child process can start in. Windows refuses to start a process in a folder that is missing
+    ("NotADirectoryError: [WinError 267] The directory name is invalid"), so a missing one is created, and a POSIX
+    path such as /tmp, or one that cannot be made, falls back to the system temp folder."""
+    if not cwd:
+        return compat.TMP
+    if os.path.isdir(cwd):
+        return cwd
+    full = os.path.abspath(cwd)
+    ours = any(os.path.commonpath([full, os.path.abspath(base)]) == os.path.abspath(base)
+               for base in (paths.CACHE, paths.APP_HOME) if base)
+    if ours:   # our own work folders are made on first use; nothing is created anywhere else
+        try:
+            os.makedirs(full, exist_ok=True)
+            return full
+        except OSError:
+            pass
+    return compat.TMP
+
+
 def run_cli(cmd, input_text=None, timeout=900, cwd=None, capture=True):
     """subprocess.run, but a timeout (or the job being stopped) ends the child AND its children (claude starts MCP
     helpers that would keep running, and spending). capture=False lets the child write to our stdout/stderr
     (e.g. a log). Returns a CompletedProcess."""
     _install_stop_handlers()
+    cwd = work_dir(cwd)
     pipe = subprocess.PIPE if capture else None
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
-                         stdout=pipe, stderr=pipe, text=True, cwd=cwd or compat.TMP,
+                         stdout=pipe, stderr=pipe, text=True, cwd=cwd,
                          encoding="utf-8", errors="replace", **compat.session_kwargs())
     _CHILDREN.add(p.pid)
     try:
@@ -102,7 +123,7 @@ def parse_json(text):
     raise ValueError("no JSON object in the reply")
 
 
-def claude_json(prompt, schema, tools=(), builtin="", model=None, timeout=900, cwd="/tmp", session_id=None,
+def claude_json(prompt, schema, tools=(), builtin="", model=None, timeout=900, cwd=None, session_id=None,
                 strict_mcp=False, route_google=True):
     """Run Claude headlessly with a JSON schema. tools = MCP tools it may use (everything else is off),
     builtin = Claude Code tools to enable ("" = none). session_id keeps the run's files (e.g. downloads);

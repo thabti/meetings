@@ -25,7 +25,7 @@ import sys
 import threading
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the app folder (repo root)
-from meetings.core import paths  # noqa: E402
+from meetings.core import compat, paths  # noqa: E402
 from meetings.core import usage  # noqa: E402
 from meetings.core import config  # noqa: E402
 from meetings.core import digest  # noqa: E402
@@ -214,7 +214,7 @@ def _probe_cli(name, cmd, timeout, connector=False):
     kind, provider = ("tool", "claude") if connector else ("gws", "gwscli")
     with usage.measure(kind, provider, name) as event:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
-                           **({"cwd": "/tmp"} if connector else {}))
+                           **({"cwd": compat.TMP} if connector else {}))
         event.update(status="error" if r.returncode else "ok", out_chars=len(r.stdout),
                      error=f"exit {r.returncode}" if r.returncode else "")
         return r

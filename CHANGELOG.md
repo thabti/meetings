@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1 (2026-12-15)
+
+- **Windows:** AI jobs and the Google connector check failed with "NotADirectoryError: [WinError 267] The directory
+  name is invalid": they started tools in `/tmp`, a folder Windows doesn't have. Tools now start in the app's own
+  work folders (made on first use) or the system temp folder, and a test makes sure `/tmp` never comes back.
+
 ## 1.1.0 (2026-12-14)
 
 A cleaner project: the code is one package, the top folder has only the installers and the docs.
