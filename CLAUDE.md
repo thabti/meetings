@@ -45,7 +45,7 @@ src/meetings/               the app, one package; python src/meetings <command |
             (note parsing, Markdown -> HTML), taskq (work queue: P0-P3, debounce, AI budget), people
   store/    backup (verified archives, restore), annotations, briefs, categories, overrides, user_projects,
             meeting_projects, meeting_links (all append-only logs in Digests/state)
-  sources/  anarlog (local recordings, macOS), google_meet (Drive "Notes by Gemini"), transcripts, drop_folder, demo
+  sources/  anarlog (local recordings, macOS), google_calendar (events: gwscli or the Claude connector), google_meet (Drive "Notes by Gemini"), transcripts, drop_folder, demo
   google/   workspace (gwscli read-only calls, connector routing, health, sign-in), gws_mcp (MCP stdio server for
             jobs), gather (plan -> fetch -> judge without Claude), mail_view, mail_reply (drafts only), chat_spaces
   ai/       enrich, attachments, extract_actions, dedupe_actions, refresh_actions, merge_notes, jira, research,

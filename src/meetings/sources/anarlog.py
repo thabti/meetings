@@ -416,6 +416,18 @@ def maybe_gemini():
     print(f"gemini check started for: {', '.join(e['title'] for e in due)}" if due else "gemini check started: ad-hoc meetings sweep")
 
 
+def maybe_calendar():
+    """Google Calendar next to Anarlog's: google_calendar.py fetches only when its last copy is old (10 min with
+    the Workspace CLI, an hour through Claude), so starting it every 5 minutes costs nothing in between."""
+    from meetings.sources import google_calendar
+    how = google_calendar.route()
+    if not how or google_calendar.fresh(how):
+        return
+    log = open(paths.log("meeting-digest.log"), "a")
+    subprocess.Popen([*scripts.cmd("google_calendar.py")], stdout=log, stderr=log, start_new_session=True)
+    print(f"calendar: fetching Google Calendar ({how})")
+
+
 def maybe_prep():
     """~30 min before each meeting with other attendees, fetch related emails/Drive docs (once per event)."""
     import glob as _glob
@@ -453,6 +465,7 @@ if __name__ == "__main__":
             if not got:                                       # can overlap: the second one skips
                 print("export: another run is in progress")
                 sys.exit(0)
+            maybe_calendar()
             main()
             maybe_gemini()
             maybe_prep()

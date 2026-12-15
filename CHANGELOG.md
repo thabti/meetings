@@ -2,7 +2,15 @@
 
 ## 1.2.2 (2026-12-15)
 
-Windows, checked end to end.
+Your Google Calendar on the dashboard, and Windows checked end to end.
+
+- **Google Calendar:** Today, Upcoming and meeting prep now show your Google Calendar, not only the calendars switched
+  on inside Anarlog (and on Windows and Linux, where there was no calendar at all). Read-only, through the Workspace
+  CLI when it's set up (every 10 minutes, no AI) or Claude's Google Calendar connector (one small Claude call an hour).
+  A meeting in both calendars shows once.
+- **Google Meet notes through Claude:** without the Workspace CLI, the search asked Claude for every doc's content
+  snippet too and could come back empty; it now asks for titles only, newest first.
+- **One week back:** the calendar syncs a week back and a week ahead, Google Meet notes a week back.
 
 - **Claude Code and Codex installed with npm** (`claude.cmd`, `codex.cmd`) now start directly (node + their script),
   never through cmd.exe, which mangled arguments with quotes, `&`, `|`, `<`, `>`, `%` (the JSON schema of every AI

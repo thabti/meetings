@@ -14,6 +14,7 @@ RUN = os.path.join(ROOT, "src", "meetings")   # the package folder; Python runs 
 SCRIPTS = {
     # sources: where notes come from
     "anarlog.py": "meetings.sources.anarlog", "google_meet.py": "meetings.sources.google_meet",
+    "google_calendar.py": "meetings.sources.google_calendar",
     "transcripts.py": "meetings.sources.transcripts", "drop_folder.py": "meetings.sources.drop_folder",
     "demo.py": "meetings.sources.demo",
     # AI jobs

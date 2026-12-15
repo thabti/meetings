@@ -25,7 +25,7 @@ BACKOFF_H = [1, 6, 24]
 JOB_NAMES = {"research": "Web research", "enrich": "Email & Drive", "prep": "Meeting prep", "gemini": "Google Meet import",
              "actions": "Action items", "jira": "Jira & Confluence", "attachments": "Email attachments",
              "project_context": "Project context", "dedupe": "Duplicate actions", "decisions": "Decision inbox",
-             "chat": "Google Chat spaces"}
+             "chat": "Google Chat spaces", "calendar": "Google Calendar"}
 LIMIT = re.compile(r"usage limit|rate[ -]?limit|limit (?:reached|exceeded)|reached your .*limit|hit your .*limit|"
                    r"resets? (?:at|in|on)\b|\b429\b|quota|overloaded|too many requests", re.I)
 

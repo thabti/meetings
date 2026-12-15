@@ -328,6 +328,7 @@ import subprocess  # noqa: E402
 import threading  # noqa: E402
 REFRESH = {"running": False, "started": None, "finished": None, "steps": []}
 STEPS = [("Anarlog recordings", ["anarlog.py"]),
+         ("Google Calendar", ["google_calendar.py", "--force"]),
          ("Google Meet notes", ["google_meet.py", "--days", "3"]),
          ("Drop folder", ["drop_folder.py", "--once"]),
          ("Email & Drive context", ["enrich.py", "--missing"]),
@@ -351,7 +352,7 @@ if os.environ.get("MEETINGS_REFRESH_STEPS"):
 
 # Refresh: cheap syncs first and soon (P1), AI catch-up after (P2, still at most hourly per roll-up kind), web research
 # and stack links in the background (P3, when you are idle and the budget allows). The steps show as before.
-STEP_PRIORITY = {"anarlog.py": 1, "google_meet.py": 1, "drop_folder.py": 1, "enrich.py": 1, "prep.py": 1, "portfolio.py": 1, "chat_spaces.py": 1,
+STEP_PRIORITY = {"anarlog.py": 1, "google_calendar.py": 1, "google_meet.py": 1, "drop_folder.py": 1, "enrich.py": 1, "prep.py": 1, "portfolio.py": 1, "chat_spaces.py": 1,
                  "attachments.py": 2, "dedupe_actions.py": 2, "merge_notes.py": 2, "jira.py": 2, "rollup.py": 2, "projects.py": 2,
                  "decisions.py": 2, "stack_links.py": 3, "research.py": 3}
 
@@ -1231,6 +1232,56 @@ def _emails(raw):
 
 
 def calendar_events(days_back=60, days_ahead=45):
+    """Read-only: events from calendars switched ON in Anarlog, plus Google Calendar (sources/google_calendar.py,
+    the newest fetch in Digests/calendar). An event in both is shown once (Anarlog's, which knows its recording)."""
+    events, info = _anarlog_events(days_back, days_ahead)
+    g = google_calendar_events(days_back, days_ahead)
+    if g:
+        have = {(_norm_title(e["title"]), e["date"], e["start"]) for e in events}
+        events = sorted(events + [e for e in g if (_norm_title(e["title"]), e["date"], e["start"]) not in have],
+                        key=lambda e: (e["date"], e["start"] or "00:00"))
+        info = {**info, "google": len(g)}
+    return events, info
+
+
+def _norm_title(t):
+    return re.sub(r"\W+", " ", str(t or "").lower()).strip()
+
+
+def google_calendar_events(days_back=60, days_ahead=45):
+    """The newest Google Calendar fetch, in the same shape as Anarlog's events (ids start with "g-")."""
+    from meetings.core import jobs
+    d = jobs.newest_json("calendar", "google") or {}
+    lo = dt.date.today() - dt.timedelta(days=days_back)
+    hi = dt.date.today() + dt.timedelta(days=days_ahead)
+    out = []
+    for e in d.get("events") or []:
+        if e.get("all_day"):
+            try:
+                st = dt.datetime.fromisoformat(str(e.get("start"))[:10])
+            except ValueError:
+                continue
+            en = None
+        else:
+            st, en = _local(str(e.get("start") or "")), _local(str(e.get("end") or ""))
+            if not st:
+                continue
+        if not lo <= st.date() <= hi:
+            continue
+        att = [a for a in e.get("attendees") or [] if isinstance(a, dict)]
+        out.append({"id": "g-" + re.sub(r"[^A-Za-z0-9_-]+", "_", str(e.get("id")))[:120], "title": e.get("title") or "(No title)",
+                    "date": f"{st:%Y-%m-%d}", "start": "" if e.get("all_day") else f"{st:%H:%M}",
+                    "end": "" if (e.get("all_day") or not en) else f"{en:%H:%M}",
+                    "duration": int((en - st).total_seconds() // 60) if en and not e.get("all_day") else 0,
+                    "all_day": bool(e.get("all_day")), "location": e.get("location") or "", "link": e.get("link") or "",
+                    "description": (e.get("description") or "")[:4000], "calendar": "Google Calendar", "color": "",
+                    "people": [a.get("name") or a.get("email", "").split("@")[0] for a in att if not a.get("self")][:40],
+                    "emails": [a["email"] for a in att if a.get("email") and not a.get("self")][:60],
+                    "session_id": ""})
+    return out
+
+
+def _anarlog_events(days_back=60, days_ahead=45):
     """Read-only: events from calendars switched ON in Anarlog."""
     if not os.path.exists(ANARLOG_DB):
         return [], {"connected": 0, "enabled": 0}
@@ -1286,7 +1337,7 @@ def version():
         h.update(str(os.path.getmtime(__import__("meetings.core.paths", fromlist=["_"]).CONFIG)).encode())
     except OSError:
         pass
-    for sub in ("Inbox", "Reviewed", "Digests/data", "Digests/email", "Digests/state", "Digests/actions", "Digests/projects",
+    for sub in ("Inbox", "Reviewed", "Digests/calendar", "Digests/data", "Digests/email", "Digests/state", "Digests/actions", "Digests/projects",
                 "Digests/portfolio", "Digests/project_context", "Digests/transcripts", "Digests/research", "Digests/prep", "Digests/jira",
                 "Digests/attachments", "Digests/action_dupes", "Digests/decisions", "Digests/chat_spaces", "Digests/merged"):
         for dirpath, _, files in os.walk(os.path.join(ROOT, sub)):
