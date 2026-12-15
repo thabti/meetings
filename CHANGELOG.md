@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.1 (2026-12-15)
+
+- **Setup puts Claude first:** the AI step comes right after your name, Claude Code is first and recommended, its
+  install steps are open until it's installed, and a short note explains what it adds (related email and files, the
+  easy Google connection). New installs use Claude first (`llm_order` `claude,antigravity,codex`); a saved order is kept.
+- **Simpler Google step:** connecting Google through your Claude account is the main path; the Workspace CLI (your
+  own Google Cloud OAuth client) moved under "Advanced", closed by default, together with the routing choice.
+- **Meeting page:** "Started … ago" next to "In progress" no longer overlaps the project chips (its style clashed
+  with the status dot's).
+
 ## 1.2.0 (2026-12-15)
 
 - **Notes from other recorders:** look for recent transcript exports in folders you choose, then review and import

@@ -3,7 +3,7 @@
 1. find missing action items in each meeting of the window (notes, summary, transcript)   extract_actions.extract
 2. merge items that are the same work said twice                                          dedupe_actions
 3. re-group projects once at the end                                                       projects.py --if-idle
-Text-only AI work through llm.py (Gemini -> Codex -> Claude; a provider at its usage limit is skipped).
+Text-only AI work through llm.py (Claude -> Gemini -> Codex; a provider at its usage limit is skipped).
 Nothing is deleted or overwritten: every result is a new file; your ticks, owners and pins stay as they are.
 
 Usage: meetings refresh_actions.py [--days 14]

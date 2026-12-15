@@ -30,7 +30,7 @@ related emails/Drive docs, and daily/weekly briefs. An MCP server lets Claude Co
 | Combined summary is the default when a meeting has notes from multiple recordings. The original notes remain available. | `src/meetings/ai/merge_notes.py` | after new meetings, on Refresh, or with **Generate combined summary** on the meeting page |
 | One email thread for the side panel (Workspace CLI directly, no AI; Claude job as fallback) | `src/meetings/google/mail_view.py` | when you open an email in the dashboard |
 | Reply / reply all from the email panel, saved as a Gmail **draft** in the thread (never sent from here) | `src/meetings/google/mail_reply.py` | *Save draft in Gmail* in the email panel |
-| Duplicate action items (same work from the notes and the AI, reworded): merged under the clearest one (+N merged; ticking it ticks all) | `src/meetings/ai/dedupe_actions.py` (Gemini → Codex → Claude) | after new meetings, Refresh (last 14 days), *Merge duplicates* on a meeting's Actions tab |
+| Duplicate action items (same work from the notes and the AI, reworded): merged under the clearest one (+N merged; ticking it ticks all) | `src/meetings/ai/dedupe_actions.py` (Claude → Gemini → Codex) | after new meetings, Refresh (last 14 days), *Merge duplicates* on a meeting's Actions tab |
 | Refresh all actions: for every meeting of the last 14 days, find missing action items, then merge duplicates and re-group projects (ticks, owners and pins stay) | `src/meetings/ai/refresh_actions.py` | *Refresh all actions* on the Actions page |
 | Google Workspace access: Workspace CLI (`gwscli`) first, claude.ai connectors as fallback; health check for Settings | `src/meetings/google/workspace.py`, `src/meetings/google/gws_mcp.py` | every Google job; Settings → Google Workspace access |
 | Dashboard + API + smart refresh | `src/meetings/web/server.py`, `src/meetings/ui/app.html` | always (background job) |
@@ -42,8 +42,8 @@ related emails/Drive docs, and daily/weekly briefs. An MCP server lets Claude Co
 | Task | Provider |
 |---|---|
 | Daily/weekly summaries, workstreams, action grouping, projects, chat answers (text only) | **Gemini (Antigravity CLI) → Codex CLI → Claude Code**, first that succeeds (`src/meetings/core/llm.py`); a provider that hits its usage limit is skipped for an hour (`MEETINGS_LLM_COOLDOWN_MIN`), so e.g. a Codex limit goes straight to Claude |
-| Email/Drive/Chat context per meeting, project refresh (Gmail, Calendar, Drive, Chat) | **plan → gather → judge** (`src/meetings/google/gather.py`): search terms and the judgment from **Gemini → Codex → Claude** (`src/meetings/core/llm.py`, text only); the data fetched by the **Workspace CLI** with no AI. Gmail searches Google holds for approval are fetched in one small Claude (haiku) call through the connector. Without the CLI: the old Claude Code + connectors path |
-| Gemini notes import | Docs found and read by the **Workspace CLI** (no AI); notes extracted by Gemini → Codex → Claude |
+| Email/Drive/Chat context per meeting, project refresh (Gmail, Calendar, Drive, Chat) | **plan → gather → judge** (`src/meetings/google/gather.py`): search terms and the judgment from **Claude → Gemini → Codex** (`src/meetings/core/llm.py`, text only); the data fetched by the **Workspace CLI** with no AI. Gmail searches Google holds for approval are fetched in one small Claude (haiku) call through the connector. Without the CLI: the old Claude Code + connectors path |
+| Gemini notes import | Docs found and read by the **Workspace CLI** (no AI); notes extracted by Claude → Gemini → Codex |
 | Jira/Confluence, attachment downloads | **Claude Code** (claude.ai Atlassian and Gmail connectors: no CLI covers them) |
 | Web research (`src/meetings/ai/research.py`) | **Claude Code** with only `WebSearch` + `WebFetch`; queries carry technology/topic terms only, never names, emails or internal figures |
 | Prep brief (`src/meetings/ai/prep.py`, text only) | **Gemini (Antigravity) → Codex → Claude** (`src/meetings/core/llm.py`) |
@@ -123,7 +123,7 @@ transcripts. Voice Memos and app containers require Full Disk Access and are out
   Files combines Drive documents, the attachments of those emails and documents linked inside them (Confluence, Jira,
   Google Docs, Figma, vendor docs…). Attachments are **pulled** to `<notes folder>/Attachments/<meeting>/`
   (`src/meetings/ai/attachments.py`: Claude downloads them read-only from Gmail; text is read on this computer: Word,
-  PowerPoint, Excel, PDF, RTF/HTML; Gemini → Codex → Claude says what each file is, its key points and how relevant it
+  PowerPoint, Excel, PDF, RTF/HTML; Claude → Gemini → Codex says what each file is, its key points and how relevant it
   is). A pulled file opens from this computer (green clip) and shows its summary; older ones have a **Pull** button. Gmail
   refuses files over 12 MB, which stay as a link to the email. Refresh pulls the last 3 days automatically
   (`attachments.py --days 7` for a week), *Actions*, *Transcript*,

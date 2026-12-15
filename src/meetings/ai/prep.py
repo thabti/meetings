@@ -3,7 +3,7 @@
 
 For each upcoming event that has no prep yet:
   1. Email & Drive context      enrich.py --event <id>     (Claude, read-only Gmail/Drive)
-  2. Preparation summary        llm.run_json               (Gemini -> Codex -> Claude, text only)
+  2. Preparation summary        llm.run_json               (Claude -> Gemini -> Codex, text only)
      from the agenda, earlier meetings in the series / with the same people, their open actions,
      the project's status and brief and the email context. (Web research is not part of prep: it runs for
      meetings after they happen, see research.py.)

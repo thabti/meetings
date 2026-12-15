@@ -2,7 +2,7 @@
 """Find action items the note-taker missed, from a meeting's notes, summary and transcript.
 
 Usage: meetings extract_actions.py <meeting_id> [--no-projects]
-Uses llm.py (Gemini -> Codex -> Claude). Saves a NEW file in Digests/actions/; the dashboard adds these
+Uses llm.py (Claude -> Gemini -> Codex). Saves a NEW file in Digests/actions/; the dashboard adds these
 items to the meeting (marked AI) without touching existing items or ticks.
 """
 import datetime as dt

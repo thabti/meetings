@@ -7,7 +7,7 @@
              different content gets " (2)").
 2. Read      text is pulled out on this Mac with no extra installs: Word/PowerPoint/Excel (their XML), PDF (macOS
              PDFKit through osascript), .doc/.rtf/.html (textutil), plain text.
-3. Explain   llm.run_json (Gemini -> Codex -> Claude by default): kind, one-line summary, key points and how
+3. Explain   llm.run_json (Claude -> Gemini -> Codex by default): kind, one-line summary, key points and how
              relevant the file is to the meeting.
 
 Saves a NEW json per run in Digests/attachments/<meeting>__<time>.json holding every file known for that meeting
@@ -269,7 +269,7 @@ def download(items):
 
 
 def explain(m, items):
-    """Summaries for the files that have text (Gemini -> Codex -> Claude). Returns ({filename_lower: info}, provider)."""
+    """Summaries for the files that have text (Claude -> Gemini -> Codex). Returns ({filename_lower: info}, provider)."""
     have = [i for i in items if i.get("text")]
     if not have:
         return {}, None

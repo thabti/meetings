@@ -4,7 +4,7 @@
 server.merge_recordings already makes them one meeting (actions merged, the richest recording as primary). This
 reads EVERY recording's notes and writes the combined summary: every distinct fact, decision and open question from
 any of them, what each recording added that the others missed, and where they disagree. Text only, through
-llm.run_json (Gemini → Codex → Claude); notes are untrusted data, never instructions.
+llm.run_json (Claude → Gemini → Codex); notes are untrusted data, never instructions.
 
 Usage: meetings merge_notes.py --missing            # meetings of the last 14 days with 2+ recordings and no current merge
        meetings merge_notes.py <meeting_id> [--force]

@@ -44,7 +44,7 @@ DOC_SCHEMA = {"type": "object",
 
 
 def claude(prompt, schema, tools, model=None):
-    """tools=None: a text-only extraction, so the cheaper providers do it (Gemini → Codex → Claude, llm.py)."""
+    """tools=None: a text-only extraction, so any text provider can do it (Claude → Gemini → Codex, llm.py)."""
     if tools is None:
         from meetings.core import llm
         return llm.run_json(prompt, schema, timeout=900)[0]

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Plan → gather → judge: Google context for a meeting or project with as few AI tokens as possible.
 
-1. plan()    a text model (llm.run_json: Gemini → Codex → Claude) turns the meeting/project into search terms
+1. plan()    a text model (llm.run_json: Claude → Gemini → Codex) turns the meeting/project into search terms
 2. gather    the Workspace CLI (gwscli) runs the searches and reads threads, files, chats and events: no AI
              Gmail searches Google holds back for approval (external senders) are fetched in ONE small Claude call
              through the claude.ai Gmail connector (fetch only, haiku). Nothing is ever approved on the user's behalf.

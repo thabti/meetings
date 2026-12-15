@@ -4,7 +4,7 @@ import os
 
 from meetings.core import paths
 
-_DEFAULTS = {"me": "", "ignored_calendars": [], "hidden_titles": ["Welcome to Anarlog", "Untitled note"], "llm_order": "antigravity,codex,claude", "port": 8765}
+_DEFAULTS = {"me": "", "ignored_calendars": [], "hidden_titles": ["Welcome to Anarlog", "Untitled note"], "llm_order": "claude,antigravity,codex", "port": 8765}
 
 
 def load():

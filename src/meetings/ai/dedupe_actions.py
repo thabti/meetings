@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Find action items that are the same piece of work said twice (meeting notes + AI extraction, reworded, split) and
-record which one to keep. Text-only AI work through llm.py: Gemini -> Codex -> Claude.
+record which one to keep. Text-only AI work through llm.py: Claude -> Gemini -> Codex.
 
 Nothing is deleted: each run saves a NEW file Digests/action_dupes/<meeting>__<time>.json
 ({"groups": [{"keep": key, "dupes": [keys], "why"}], "fingerprint"}); the dashboard hides the duplicates under the

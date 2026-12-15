@@ -134,6 +134,8 @@ label.btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; 
 .ready.ok::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin: 0 8px 1px 0; }
 .ready b { color: var(--text); font-weight: 600; }
 .toolhd { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 2px; }
+.ccrec { margin: 0 0 14px; padding: 12px 14px; border-radius: 11px; border: 1px solid var(--warn-line); background: var(--warn-bg); }
+.ccrec[hidden] { display: none; } .ccrec .small { margin-top: 4px; color: var(--text-2); }
 .tools, .keys { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .tool, .key { padding: 12px 0; border-bottom: 1px solid var(--line-2); }
 .trow, .keyrow { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
@@ -165,6 +167,9 @@ ol.howto { margin: 6px 0 0; padding-left: 22px; color: var(--text-2); font-size:
 ol.howto > li { margin: 0 0 12px; padding-left: 2px; }
 ol.howto b { color: var(--text); }
 
+.advanced { margin: 16px 0 0; border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; background: var(--surface); }
+.advanced > summary { cursor: pointer; padding: 12px 0; font-weight: 550; font-size: 13.5px; color: var(--text-2); }
+.advanced[open] { padding-bottom: 14px; }
 .tabs2 { display: inline-flex; background: var(--soft-2); border-radius: 9px; padding: 3px; margin: 2px 0 14px; flex-wrap: wrap; }
 .tabs2 button { border: 0; background: none; padding: 5px 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .tabs2 button[aria-selected=true] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(40,30,10,.12); }
@@ -270,7 +275,7 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
   <main class="card" id="card">
     <!-- 1 Welcome -->
     <section data-step="welcome" aria-labelledby="h-welcome">
-      <p class="kicker">Step 1 of 6</p>
+      <p class="kicker"></p>
       <h1 id="h-welcome" tabindex="-1">Welcome to Meetings</h1>
       <p class="lead">Your meeting notes, turned into a dashboard you can act on.</p>
       <ul class="plain">
@@ -300,7 +305,7 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
 
     <!-- 2 You -->
     <section data-step="you" aria-labelledby="h-you" hidden>
-      <p class="kicker">Step 2 of 6</p>
+      <p class="kicker"></p>
       <h1 id="h-you" tabindex="-1">About you</h1>
       <p class="lead">Two things so Meetings can find what's yours.</p>
       <form id="youForm" novalidate>
@@ -335,7 +340,7 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
 
     <!-- 3 Sources -->
     <section data-step="sources" aria-labelledby="h-sources" hidden>
-      <p class="kicker">Step 3 of 6</p>
+      <p class="kicker"></p>
       <h1 id="h-sources" tabindex="-1">Where your meetings come from</h1>
       <p class="lead">Use any mix of these. You can change them later.</p>
 
@@ -402,9 +407,22 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
 
     <!-- 4 Google -->
     <section data-step="google" aria-labelledby="h-google" hidden>
-      <p class="kicker">Step 4 of 6 · optional</p>
+      <p class="kicker" data-optional></p>
       <h1 id="h-google" tabindex="-1">Connect Google</h1>
-      <p class="lead">Google brings in Meet notes, related email, Drive documents and your calendar. Access is read-only. There are two ways; use one or both.</p>
+      <p class="lead">Google brings in Meet notes, related email, Drive documents and your calendar. Access is read-only,
+        and you can skip this and add it later in Settings.</p>
+
+      <div class="box">
+        <h2 style="font-size:15px;margin:0 0 4px">Connect Google through Claude</h2>
+        <p class="small muted" style="margin:0 0 10px">The easy way: nothing to set up in Google Cloud. Fetches go through
+          Claude and count towards your Claude plan.</p>
+        <ol class="howto">
+          <li><b>Claude Code</b> installed and signed in (the AI step). <span class="pill" id="ccInst">…</span></li>
+          <li><b>Connect Google</b> at <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener noreferrer">claude.ai → Settings → Connectors</a>:
+            Gmail, Google Drive and Google Calendar (Docs, Sheets and Slides help too), with the same Google account.</li>
+          <li>Come back here and press <b>Check again</b>.</li>
+        </ol>
+      </div>
 
       <div class="box soft" id="gStatusBox" aria-live="polite">
         <div class="boxhd">
@@ -413,19 +431,16 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
         </div>
       </div>
 
-      <div class="tabs2" role="tablist" aria-label="Google routes">
-        <button role="tab" id="tab-gws" aria-controls="pane-gws" aria-selected="true">A · Workspace CLI</button>
-        <button role="tab" id="tab-conn" aria-controls="pane-conn" aria-selected="false" tabindex="-1">B · Claude connectors</button>
-      </div>
-
-      <div role="tabpanel" id="pane-gws" aria-labelledby="tab-gws">
+      <details class="advanced" id="gAdvanced">
+        <summary>Advanced: direct Google access with the Workspace CLI <span class="muted small" id="gAdvState"></span></summary>
+        <p class="small muted">For technical users. Uses <b>your own</b> Google Cloud OAuth client: about 10 minutes to set
+          up once, then fetching is faster and costs no AI.</p>
         <div class="gdone" id="gDone" hidden>
           <span class="gtick" aria-hidden="true"></span>
           <div><b>Workspace CLI is connected</b><span id="gDoneWho"></span></div>
         </div>
         <details class="gguide" id="gGuide" open>
           <summary><span id="gGuideSum">Set up the Workspace CLI</span> <span class="muted" id="gGuideTime">· about 10 minutes, once</span></summary>
-          <p class="small muted gintro">Direct, read-only access with <b>your own</b> Google OAuth client. Fast, and fetching costs no AI.</p>
           <ol class="gsteps">
             <li data-gs="install">
               <div class="gsh"><b>Install gwscli</b> <span class="pill" id="gwsInst">…</span></div>
@@ -475,17 +490,6 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
             </li>
           </ol>
         </details>
-      </div>
-
-      <div role="tabpanel" id="pane-conn" aria-labelledby="tab-conn" hidden>
-        <p class="small">Uses the Google connectors of your Claude account through Claude Code. Nothing to set up in Google Cloud, but each fetch goes through Claude and counts towards your Claude plan.</p>
-        <ol class="howto">
-          <li><b>Install Claude Code</b> and sign in (see the AI step). <span class="pill" id="ccInst">…</span></li>
-          <li><b>Connect Google</b> at <span class="mono">claude.ai</span> → Settings → Connectors: Gmail, Google Drive and Google Calendar (Docs, Sheets and Slides help too). Sign in with the same Google account.</li>
-          <li>Come back here and press <b>Check again</b>.</li>
-        </ol>
-      </div>
-
       <fieldset style="border:0;padding:0;margin:16px 0 0">
         <legend class="flabel" style="font-weight:550;padding:0">Which to use</legend>
         <div class="radios" id="gsrc">
@@ -495,14 +499,21 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
         </div>
         <div class="msg" id="gsrcMsg" role="status" aria-live="polite"></div>
       </fieldset>
+      </details>
     </section>
 
     <!-- 5 AI -->
     <section data-step="ai" aria-labelledby="h-ai" hidden>
-      <p class="kicker">Step 5 of 6</p>
+      <p class="kicker"></p>
       <h1 id="h-ai" tabindex="-1">Connect an AI</h1>
-      <p class="lead">Summaries, action items and prep briefs are written by an AI you already use. One is enough; others
-        are backups for when it's busy or out of credit.</p>
+      <p class="lead">Summaries, action items and prep briefs are written by an AI you already use. We recommend
+        <b>Claude Code</b>: it writes the summaries and also finds related email and Drive files. Others are backups for
+        when it's busy or out of credit.</p>
+      <div class="ccrec" id="ccRec" hidden>
+        <div><b>Install Claude Code</b> <span class="small muted">· free to install, uses your Claude plan</span></div>
+        <div class="small">Install it, then press <b>Sign in</b> on its row below. Meetings works without it, but related
+          email and files, and the easy Google connection, need it.</div>
+      </div>
       <div class="ready" id="aiReady" role="status" aria-live="polite"></div>
       <div class="toolhd"><span class="small muted">Used in this order</span>
         <button class="link small" type="button" id="accRecheck">Check again</button></div>
@@ -520,7 +531,7 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
 
     <!-- 6 Done -->
     <section data-step="done" aria-labelledby="h-done" hidden>
-      <p class="kicker">Step 6 of 6</p>
+      <p class="kicker"></p>
       <h1 id="h-done" tabindex="-1">You're set</h1>
       <p class="lead">Here's what Meetings will use. Come back to <span class="mono">/setup</span> any time to change it.</p>
       <dl class="sum" id="summary"></dl>
@@ -548,8 +559,8 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
 <script>
 'use strict';
 const STEPS = [
-  {id: 'welcome', label: 'Welcome'}, {id: 'you', label: 'You'}, {id: 'sources', label: 'Sources'},
-  {id: 'google', label: 'Google'}, {id: 'ai', label: 'AI'}, {id: 'done', label: 'Done'}];
+  {id: 'welcome', label: 'Welcome'}, {id: 'you', label: 'You'}, {id: 'ai', label: 'AI'},
+  {id: 'sources', label: 'Sources'}, {id: 'google', label: 'Google'}, {id: 'done', label: 'Done'}];
 const ACC_KEY = {antigravity: 'agy', codex: 'codex', claude: 'claude'};
 let ACC = null;          // /api/setup/accounts: installed / signed in / install commands per tool
 const SI = {}, siTimer = {};   // sign-in state per tool (claude, codex)
@@ -669,6 +680,9 @@ function renderProg() {
 function show(i, focus = true) {
   step = Math.max(0, Math.min(STEPS.length - 1, i));
   document.querySelectorAll('section[data-step]').forEach(s => { s.hidden = s.dataset.step !== STEPS[step].id; });
+  document.querySelectorAll('section[data-step] > .kicker').forEach(k => {
+    const i = STEPS.findIndex(x => x.id === k.parentElement.dataset.step);
+    k.textContent = `Step ${i + 1} of ${STEPS.length}` + ('optional' in k.dataset ? ' · optional' : ''); });
   renderProg();
   $('#back').hidden = step === 0;
   $('#skip').hidden = STEPS[step].id !== 'google';
@@ -804,8 +818,8 @@ function googleUI(g) {
   else {
     const cOk = Object.values(cn.services || {}).filter(Boolean).length;
     const lines = [
-      `<div><b>Workspace CLI:</b> ${!gw.installed ? '<span class="pill warn">Not installed</span>' : gw.signed_in ? `<span class="pill ok">Signed in</span> ${esc(gw.name || gw.account || '')}` : '<span class="pill warn">Not signed in</span>'}</div>`,
-      `<div style="margin-top:4px"><b>Claude connectors:</b> ${cn.installed === false ? '<span class="pill warn">Claude Code not installed</span>' : cn.error ? `<span class="pill warn">${esc(cn.error)}</span>` : `<span class="pill ${cOk >= 3 ? 'ok' : cOk ? 'warn' : ''}">${cOk} of 6 connected</span>`}</div>`,
+      `<div><b>Claude connectors:</b> ${cn.installed === false ? '<span class="pill warn">Claude Code not installed</span>' : cn.error ? `<span class="pill warn">${esc(cn.error)}</span>` : `<span class="pill ${cOk >= 3 ? 'ok' : cOk ? 'warn' : ''}">${cOk} of 6 connected</span>`}</div>`,
+      gw.installed ? `<div style="margin-top:4px"><b>Workspace CLI:</b> ${!gw.installed ? '<span class="pill warn">Not installed</span>' : gw.signed_in ? `<span class="pill ok">Signed in</span> ${esc(gw.name || gw.account || '')}` : '<span class="pill warn">Not signed in</span>'}</div>` : '',
       `<div class="muted" style="margin-top:4px">${g.checking ? 'Checking again…' : g.checked_at ? 'Checked ' + new Date(g.checked_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : ''}</div>`];
     $('#gStatus').innerHTML = lines.join('');
   }
@@ -824,6 +838,7 @@ function gSteps(gw) {
     const d = done[li.dataset.gs]; li.classList.toggle('done', d); li.classList.toggle('cur', !d && !cur); if (!d) cur = true;
   });
   $('#gDone').hidden = !gw.signed_in;
+  $('#gAdvState').textContent = gw.signed_in ? '· connected' : '';
   $('#gDoneWho').textContent = gw.signed_in ? `Signed in${gw.name || gw.account ? ' as ' + (gw.name || gw.account) : ''}${gw.account && gw.name ? ' · ' + gw.account : ''}. Nothing more to do here.` : '';
   $('#gGuideSum').textContent = gw.signed_in ? 'Use a different client or account' : 'Set up the Workspace CLI';
   $('#gGuideTime').hidden = !!gw.signed_in;
@@ -894,20 +909,7 @@ document.querySelectorAll('#gsrc input').forEach(x => x.addEventListener('change
   if (!r.ok) return msg('#gsrcMsg', errText(r.data), 'err');
   afterSave(r.data); msg('#gsrcMsg', 'Saved.');
 }));
-// tabs (arrow keys move between them)
-const tabs = [...document.querySelectorAll('[role=tab]')];
-function selTab(t) {
-  tabs.forEach(x => { const on = x === t; x.setAttribute('aria-selected', on); x.tabIndex = on ? 0 : -1; $('#' + x.getAttribute('aria-controls')).hidden = !on; });
-}
-tabs.forEach((t, i) => {
-  t.addEventListener('click', () => selTab(t));
-  t.addEventListener('keydown', e => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; selTab(n); n.focus(); e.preventDefault();
-  });
-});
-
-/* ---------- step 5: AI ---------- */
+/* ---------- AI step ---------- */
 function orderDirty() { return order.join(',') !== String(ST?.settings?.llm_order || ST?.defaults?.llm_order || ''); }
 const provRes = {};  // provider -> {kind, text}
 function cmdsHtml(a, fallback) {
@@ -925,7 +927,7 @@ function signinHtml(tool) {
   if (st.state === 'failed') return `<div class="msg err">Sign-in didn't finish: ${esc(st.error || 'unknown error')}</div>`;
   return '';
 }
-const TAG = {claude: 'Anthropic', codex: 'OpenAI', antigravity: 'Google Gemini', openrouter: 'API key', anthropic: 'API key', openai: 'API key'};
+const TAG = {claude: 'Anthropic · recommended', codex: 'OpenAI', antigravity: 'Google Gemini', openrouter: 'API key', anthropic: 'API key', openai: 'API key'};
 const moveHtml = (P, i, n) => n < 2 ? '' : `${i > 0 ? `<button type="button" data-move="-1">Use before the one above</button>` : ''}${i < n - 1 ? `<button type="button" data-move="1">Use after the one below</button>` : ''}`;
 const logoOf = p => LOGO[p] || (p === 'anthropic' ? LOGO.claude : `<span class="mono-logo">${esc(PROV[p].mono || '?')}</span>`);
 /* official marks (LobeHub Icons, MIT: ui/logos/LICENSE-lobehub.txt); trademarks of Anthropic, OpenAI and Google */
@@ -963,6 +965,7 @@ function renderReady() {
 function renderProviders() {
   if (!ST) return;
   renderReady();
+  $('#ccRec').hidden = !ACC || !!toolState('claude').installed;
   $('#accWhen').textContent = '';
   const listed = order.filter(p => !PROV[p].api || apiKey(p).configured);
   $('#provList').innerHTML = listed.map((p, i) => {
@@ -984,9 +987,9 @@ function renderProviders() {
       : st.limited ? `<span class="warn">Limit reached, back ${esc(whenText(st.limited))}</span>`
       : st.signed === true ? `<span class="ok">Connected</span>${st.a?.detail ? ' · ' + esc(st.a.detail) : ''}`
       : st.signed === false ? '<span class="warn">Not signed in</span>' : `<span class="ok">Installed</span>${st.version ? ' · ' + esc(st.version) : ''}`;
-    const open = openRows.has(p) || (!st.installed && ACC && !order.some(q => toolState(q).ready) && i === 0);
+    const open = openRows.has(p) || (!st.installed && ACC && (p === 'claude' || (!order.some(q => toolState(q).ready) && i === 0)));
     const anyReady = order.some(q => toolState(q).ready);
-    const primary = !ACC ? '' : !st.installed ? `<button class="btn sm ${open || anyReady ? '' : 'primary'}" type="button" data-toggle="${p}" aria-expanded="${open}">${open ? 'Hide' : 'Install'}</button>`
+    const primary = !ACC ? '' : !st.installed ? `<button class="btn sm ${open || anyReady || i > 0 ? '' : 'primary'}" type="button" data-toggle="${p}" aria-expanded="${open}">${open ? 'Hide' : 'Install'}</button>`
       : st.canSign && st.signed !== true && !['starting', 'waiting'].includes(SI[key]?.state) ? `<button class="btn sm primary" type="button" data-signin="${key}">Sign in</button>` : '';
     const menu = `<details class="more"><summary class="btn sm icon" aria-label="More for ${esc(P.name)}">⋯</summary><div class="menu">
         ${st.canSign && st.installed ? `<button type="button" data-signin="${key}">${st.signed ? 'Sign in again' : 'Sign in'}</button>` : ''}

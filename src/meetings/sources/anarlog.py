@@ -364,8 +364,8 @@ def main():
 
     if new:
         notify(new[0] if len(new) == 1 else f"{len(new)} meetings added to your Inbox")
-        # in the background, one after the other: AI summary + missing actions per new meeting (Gemini -> Codex ->
-        # Claude), the daily/weekly roll-up, then related emails/Drive docs and their attachments
+        # in the background, one after the other: AI summary + missing actions per new meeting (Claude -> Gemini ->
+        # Codex), the daily/weekly roll-up, then related emails/Drive docs and their attachments
         from meetings.core import jobs
         from meetings.core import taskq
         if not taskq.after_meetings(new_ids, "new recordings"):  # the dashboard isn't running: the old chain

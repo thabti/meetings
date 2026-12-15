@@ -40,7 +40,7 @@ for features and setup, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how
 install.sh  install.ps1     one-line installers (published URLs: they stay at the top)
 src/meetings/               the app, one package; python src/meetings <command | job.py> runs it (__main__.py)
   core/     paths, config, compat, scripts (job names -> modules), jobs (Claude CLI calls, result files, locks,
-            batches), llm (Gemini -> Codex -> Claude, or an OpenRouter / Claude API / OpenAI key), keys (bring-your-own API keys, private
+            batches), llm (Claude -> Gemini -> Codex, or an OpenRouter / Claude API / OpenAI key), keys (bring-your-own API keys, private
             append-only), failures (back-off, limits, plain errors), usage, digest
             (note parsing, Markdown -> HTML), taskq (work queue: P0-P3, debounce, AI budget), people
   store/    backup (verified archives, restore), annotations, briefs, categories, overrides, user_projects,

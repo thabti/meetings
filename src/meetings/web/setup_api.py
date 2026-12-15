@@ -450,7 +450,7 @@ def status(query=None):
     force = str(q.get("refresh", "")) in ("1", "true")
     cfg, err = read_config()
     cfg = cfg or {}
-    defaults = {"data_dir": os.path.join(paths.HOME, "Documents", "Meetings"), "llm_order": "antigravity,codex,claude",
+    defaults = {"data_dir": os.path.join(paths.HOME, "Documents", "Meetings"), "llm_order": "claude,antigravity,codex",
                 "google_source": "auto", "port": 8765}
     return {
         "platform": paths.PLATFORM,
@@ -586,7 +586,7 @@ def ai_key(body):
             return 200, dict(res, saved=False, key=keys.masked(provider))
     saved = keys.save(provider, key=key, model=model)
     cfg = read_config()[0] or {}
-    order = [x for x in str(cfg.get("llm_order") or "antigravity,codex,claude").split(",") if x in PROVIDERS]
+    order = [x for x in str(cfg.get("llm_order") or "claude,antigravity,codex").split(",") if x in PROVIDERS]
     if provider not in order:
         write_config({"llm_order": ",".join(order + [provider])})
         _apply_live(read_config()[0] or {})

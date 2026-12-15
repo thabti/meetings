@@ -39,7 +39,7 @@ overwritten, so the newest file or the last line wins, and a backup is simply a 
 
 | Layer | What it holds | Uses |
 |---|---|---|
-| `core/` | `paths` (where things live per OS), `config`, `compat` (locks, process trees, opening files and apps, notifications), `scripts` (job names → modules), `jobs` (Claude CLI calls with tools, result files, locks, batches), `llm` (text-only AI: Gemini → Codex → Claude), `failures` (back-off, usage limits, plain-language errors), `taskq` (the work queue), `usage`, `digest` (note parsing, Markdown → HTML), `people` | the standard library only |
+| `core/` | `paths` (where things live per OS), `config`, `compat` (locks, process trees, opening files and apps, notifications), `scripts` (job names → modules), `jobs` (Claude CLI calls with tools, result files, locks, batches), `llm` (text-only AI: Claude → Gemini → Codex), `failures` (back-off, usage limits, plain-language errors), `taskq` (the work queue), `usage`, `digest` (note parsing, Markdown → HTML), `people` | the standard library only |
 | `store/` | Append-only stores in `Digests/state/`: annotations, briefs, categories, overrides, your projects, meeting–project choices, connected meetings; `backup` (verified archives, find and restore) | `core` |
 | `sources/` | Where notes come from: `anarlog` (local recordings, macOS), `google_meet` ("Notes by Gemini" from Drive), `transcripts`, `drop_folder` (exports from any tool), `demo` | `core`, `google` |
 | `google/` | Read-only Google access: `workspace` (gwscli calls, routing to Claude's connectors, health, sign-in), `gws_mcp` (gwscli as an MCP server for Claude jobs), `gather` (plan → fetch → judge without Claude), `mail_view`, `mail_reply` (drafts only), `chat_spaces` | `core` |

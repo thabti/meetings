@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Ask questions about your meetings. Finds the relevant passages with search.py, then answers with
-llm.py (Gemini -> Codex -> Claude) citing the meetings it used.
+llm.py (Claude -> Gemini -> Codex) citing the meetings it used.
 
 Scope: everything, one meeting (meeting_id) or one project (project name).
 Every question and answer is appended to Digests/chat/chat.jsonl (chat-<instance>.jsonl in the cloud).

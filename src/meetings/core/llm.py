@@ -1,6 +1,6 @@
-"""Structured-output LLM calls with provider fallback: Antigravity (Gemini) -> Codex -> Claude (default order).
+"""Structured-output LLM calls with provider fallback: Claude -> Antigravity (Gemini) -> Codex (default order).
 
-Override with MEETINGS_LLM_ORDER="antigravity,codex,claude" (any subset/order). Besides the CLI tools, three
+Override with MEETINGS_LLM_ORDER="claude,antigravity,codex" (any subset/order). Besides the CLI tools, three
 bring-your-own-key providers call their HTTP APIs directly (stdlib urllib): "openrouter", "anthropic" (Claude API)
 and "openai"; their keys and models live in meetings.core.keys.
 Used for text-only work (daily/weekly summaries). Tasks that need Google Gmail/Drive tools
@@ -222,7 +222,7 @@ def available(name):
     return name in BINS and os.path.exists(BINS[name])
 
 
-# a provider that hit its usage limit is skipped for a while (Gemini -> Codex -> Claude carries on without waiting
+# a provider that hit its usage limit is skipped for a while (Claude -> Gemini -> Codex carries on without waiting
 # for it to fail again on every call); append-only log, newest entry per provider wins
 LIMITS = os.path.join(paths.CACHE, "llm-limits.jsonl")
 COOLDOWN_MIN = int(os.environ.get("MEETINGS_LLM_COOLDOWN_MIN", "60"))
@@ -250,7 +250,7 @@ def _mark_limited(name, err):
 
 
 def run_json(prompt, schema, timeout=900, order=None):
-    """Returns (data, provider). Tries each provider in order (default ORDER: Gemini -> Codex -> Claude) until one
+    """Returns (data, provider). Tries each provider in order (default ORDER: Claude -> Gemini -> Codex) until one
     returns a JSON object with every required top-level key. A failure moves on to the next provider; a usage limit
     also benches that provider for COOLDOWN_MIN minutes (unless every provider is benched: then all are tried)."""
     from meetings.core import jobs
