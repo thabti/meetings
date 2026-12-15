@@ -6,6 +6,7 @@ Run: python3 -X utf8 -I -m unittest discover -s tests -v      (from the repo roo
 import datetime as dt
 import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -70,6 +71,22 @@ class DashboardTests(unittest.TestCase):
             self.assertFalse(gc.fresh("gwscli"))    # every 30 minutes with the Workspace CLI
         with mock.patch.object(jobs, "newest_json", return_value=None):
             self.assertFalse(gc.fresh("claude"))
+
+
+class ConnectorProblemTests(unittest.TestCase):
+    def check(self, status, service="calendar"):
+        from meetings.google import workspace
+        cache = tempfile.mkdtemp(prefix="meetings-conn-")
+        with mock.patch.object(workspace, "CACHE", cache), mock.patch.object(workspace, "connectors_status", return_value=status):
+            return workspace.connector_problem(service)
+
+    def test_connected_missing_and_needs_sign_in(self):
+        ok = {"installed": True, "services": {"calendar": {"ok": True, "state": "Connected"}}}
+        self.assertEqual(self.check(ok), "")
+        self.assertIn("connect it at claude.ai", self.check({"installed": True, "services": {}}))
+        self.assertIn("Needs authentication", self.check(
+            {"installed": True, "services": {"calendar": {"ok": False, "state": "Needs authentication"}}}))
+        self.assertIn("Install Claude Code", self.check({"installed": False, "fix": "Install Claude Code and sign in"}))
 
 
 if __name__ == "__main__":

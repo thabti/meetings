@@ -18,6 +18,7 @@ import concurrent.futures as cf
 import contextlib
 import datetime as dt
 import json
+import time
 import os
 import re
 import subprocess
@@ -517,6 +518,41 @@ def connectors_status():
         st["fix"] = ("Connect " + ", ".join(missing + bad) + " at claude.ai → Settings → Connectors "
                      "(signed in as the same Google account).")
     return st
+
+
+def connector_problem(service, max_age_min=15):
+    """'' when Claude's Google connector for this service (calendar, drive…) is connected, else what to do about it.
+    Jobs ask before they rely on a connector, so "Claude can't use Google Calendar" is reported as such instead of
+    looking like an empty calendar. `claude mcp list` takes 10-20 s, so its answer is kept for max_age_min."""
+    path = os.path.join(CACHE, "connectors-status.json")
+    st = None
+    try:
+        if time.time() - os.path.getmtime(path) < max_age_min * 60:
+            with open(path, encoding="utf-8") as f:
+                st = json.load(f)
+    except (OSError, ValueError):
+        st = None
+    if st is None:
+        st = connectors_status()
+        try:
+            os.makedirs(CACHE, exist_ok=True)
+            tmp = f"{path}.{os.getpid()}.tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(st, f)
+            os.replace(tmp, path)   # our own cache file, replaced whole
+        except OSError:
+            pass
+    if not st.get("installed"):
+        return st.get("fix") or "Claude Code is not installed"
+    if st.get("error"):
+        return f"could not check Claude's connectors: {st['error']}"
+    svc = (st.get("services") or {}).get(service)
+    label = {"calendar": "Google Calendar", "drive": "Google Drive", "gmail": "Gmail"}.get(service, service)
+    if not svc:
+        return f"Claude Code can't use {label}: connect it at claude.ai → Settings → Connectors (same Google account), then sign Claude Code in with that claude.ai account"
+    if not svc.get("ok"):
+        return f"Claude's {label} connector: {svc.get('state')}. Open claude.ai → Settings → Connectors and connect it again"
+    return ""
 
 
 def status():

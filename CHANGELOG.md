@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.4 (2026-12-15)
+
+- **Says why Google Calendar or Meet notes are missing:** without the Workspace CLI both go through Claude's Google
+  connectors. When Claude Code can't use them (not connected at claude.ai, needs signing in again, or Claude Code
+  signed in with another account), the jobs used to come back with an empty calendar and "found 0". They now check
+  the connector first and show what to do under Needs attention and in the Syncing panel.
+- **Refresh while the calendar is still fetching** says so (through Claude the first fetch takes a few minutes)
+  instead of a silent tick.
+
 ## 1.2.3 (2026-12-15)
 
 - **Google Meet imports no longer fail with "extraction incomplete":** when an AI answered with every field empty
