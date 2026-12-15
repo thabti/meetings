@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.6 (2026-12-15)
+
+- **Meetings no longer mixed up:** an upcoming meeting's "Last time", "Open from last time" and project came from
+  earlier meetings that shared only common title words. "Automation on App and Web/Checkout" picked up an E-Health
+  meeting because both titles say "App" and "Web". Words found in more than 5% of meeting titles now count much
+  less, both on the page and in the prep brief.
+
 ## 1.2.5 (2026-12-15)
 
 - **Today's meetings first:** the Google Calendar fetch saves today on its own before the rest of the fortnight, so

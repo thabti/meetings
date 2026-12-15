@@ -94,18 +94,34 @@ def words(t):
     return {w for w in server._norm_title(t).split() if len(w) > 2 and w not in STOP}
 
 
+def common_words(titles):
+    """Title words that appear in more than 5% of meetings (e.g. "app", "web", "team"): sharing one of them says
+    little, so they count 1 instead of 3. Otherwise "Automation on App and Web" matches "Health care & Super App/Web"."""
+    df = {}
+    for t in titles:
+        for x in words(t):
+            df[x] = df.get(x, 0) + 1
+    cap = max(3, len(titles) * 0.05)
+    return {x for x, k in df.items() if k > cap}
+
+
+def title_score(a, b, common):
+    return sum(1 if x in common else 3 for x in words(a) & words(b))
+
+
 def related(e, notes, n=4):
     """Earlier meetings with a similar title or at least 3 shared attendees (same scoring as the dashboard)."""
-    w, ppl = words(e["title"]), {p.lower() for p in e["people"]}
+    ppl = {p.lower() for p in e["people"]}
+    common = common_words([m["meta"].get("title", "") for m in notes.values()])
     out = []
     for m in notes.values():
         if str(m["date"]) > e["date"]:
             continue
         t = m["meta"].get("title", "")
-        shared = len(words(t) & w)
+        shared = title_score(t, e["title"], common)
         mp = server.clean_people(m["meta"].get("participants") or [])
         overlap = sum(1 for p in mp if p.lower() in ppl)
-        score = (6 if server._norm_title(t) == server._norm_title(e["title"]) else 0) + shared * 3 + (overlap - 1 if overlap >= 3 else 0)
+        score = (6 if server._norm_title(t) == server._norm_title(e["title"]) else 0) + shared + (overlap - 1 if overlap >= 3 else 0)
         if score >= 3:
             out.append((score, str(m["date"]), m))
     out.sort(key=lambda x: (x[0], x[1]), reverse=True)
