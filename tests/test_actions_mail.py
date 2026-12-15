@@ -64,6 +64,13 @@ if __name__ == "__main__":
 
 
 class GeminiNoNotesTests(unittest.TestCase):
+    def test_an_empty_extraction_is_not_usable(self):
+        from meetings.sources import google_meet
+        empty = {"title": "x", "headline": "", "topics": [], "next_steps": [], "details": []}
+        self.assertTrue(google_meet.usable(empty))   # a reason: the next AI is tried
+        self.assertEqual(google_meet.usable({**empty, "topics": [{"title": "t", "bullets": ["b"]}]}), "")
+        self.assertEqual(google_meet.usable({**empty, "headline": "A summary wasn't produced for this meeting"}), "")
+
     def test_no_summary_without_transcript_is_skipped_not_failed(self):
         from meetings.sources import google_meet
         doc = {"id": "abc", "title": "UX - Catch-up - 2026/12/09 15:00 GMT+03:00 - Notes by Gemini"}

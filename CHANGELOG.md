@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.3 (2026-12-15)
+
+- **Google Meet imports no longer fail with "extraction incomplete":** when an AI answered with every field empty
+  (it happens, for example with Gemini near its quota), the import failed and waited for a retry. An empty answer now
+  counts as that AI failing, and the next one (Claude, Codex…) does the extraction. Checked on a real "Notes by
+  Gemini" document in Google's new format (Quick notes, Full notes and Transcript tabs) with Claude, Codex, and the
+  text fetched both through the Workspace CLI and through Claude.
+
 ## 1.2.2 (2026-12-15)
 
 Your Google Calendar on the dashboard, and Windows checked end to end.

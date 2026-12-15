@@ -53,6 +53,19 @@ class FallbackTests(unittest.TestCase):
             self.assertEqual(self.calls, ["claude"])          # both limited ones skipped next time
         self.assertEqual(set(llm.limited_until()), {"antigravity", "codex"})
 
+    def test_an_empty_answer_moves_on_to_the_next_provider(self):
+        def empty(*a):
+            self.calls.append("codex")
+            return {"a": ""}
+
+        def full(*a):
+            self.calls.append("claude")
+            return {"a": "content"}
+        with mock.patch.dict(llm.RUNNERS, {"codex": empty, "claude": full}, clear=True):
+            data, who = llm.run_json("p", SCHEMA, order=["codex", "claude"], check=lambda d: "" if d["a"] else "empty")
+        self.assertEqual((data, who, self.calls), ({"a": "content"}, "claude", ["codex", "claude"]))
+        self.assertEqual(llm.limited_until(), {})   # an empty answer is not a usage limit
+
     def test_a_normal_error_does_not_bench(self):
         with mock.patch.dict(llm.RUNNERS, self.runners("exit 1: some parse problem"), clear=True):
             llm.run_json("p", SCHEMA, order=["codex", "claude"])

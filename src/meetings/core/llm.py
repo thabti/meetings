@@ -256,10 +256,12 @@ def _mark_limited(name, err):
         f.write(json.dumps({"provider": name, "until": until.isoformat(timespec="seconds"), "error": str(err)[:200]}) + "\n")
 
 
-def run_json(prompt, schema, timeout=900, order=None):
+def run_json(prompt, schema, timeout=900, order=None, check=None):
     """Returns (data, provider). Tries each provider in order (default ORDER: Claude -> Gemini -> Codex) until one
     returns a JSON object with every required top-level key. A failure moves on to the next provider; a usage limit
-    also benches that provider for COOLDOWN_MIN minutes (unless every provider is benched: then all are tried)."""
+    also benches that provider for COOLDOWN_MIN minutes (unless every provider is benched: then all are tried).
+    check(data) -> '' when the answer is usable, else the reason: a provider that answers with all keys but nothing
+    in them (it happens) then counts as failed, and the next one is tried."""
     from meetings.core import jobs
     os.makedirs(WORK, exist_ok=True)
     names = [n for n in (order or ORDER) if n in RUNNERS and available(n)]
@@ -278,6 +280,9 @@ def run_json(prompt, schema, timeout=900, order=None):
                 gap = missing_keys(data, schema)
                 if gap:
                     raise ValueError(f"answer lacks {', '.join(gap)}")
+                bad = check(data) if check else ""
+                if bad:
+                    raise ValueError(bad)
                 event["data"] = data
                 return data, name
         except Exception as ex:  # noqa: BLE001 - any provider failure means: try the next one

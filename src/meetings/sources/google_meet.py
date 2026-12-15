@@ -43,11 +43,19 @@ DOC_SCHEMA = {"type": "object",
                               "properties": {"topic": STR, "text": STR}}}}}
 
 
+def usable(x):
+    """'' when an extraction has content (or says Google made no notes), else why not: an AI that answers with every
+    field empty is treated as failed, so the next one is tried instead of the import failing."""
+    if x.get("topics") or x.get("next_steps") or x.get("details") or NO_SUMMARY.search(str(x.get("headline", ""))):
+        return ""
+    return "empty extraction (no topics, next steps or details)"
+
+
 def claude(prompt, schema, tools, model=None):
     """tools=None: a text-only extraction, so any text provider can do it (Claude → Gemini → Codex, llm.py)."""
     if tools is None:
         from meetings.core import llm
-        return llm.run_json(prompt, schema, timeout=900)[0]
+        return llm.run_json(prompt, schema, timeout=900, check=usable if schema is DOC_SCHEMA else None)[0]
     return jobs.claude_json(prompt, schema, tools=tools or (), model=model, timeout=900)[0]
 
 
