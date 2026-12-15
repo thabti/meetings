@@ -93,12 +93,14 @@ def run_cli(cmd, input_text=None, timeout=900, cwd=None, capture=True):
     cwd = work_dir(cwd)
     cmd = compat.argv(cmd)   # Windows: npm .cmd shims run as node + script, never through cmd.exe
     pipe = subprocess.PIPE if capture else None
+    # bytes, not text mode: on Windows a text pipe turns every \n of the prompt into \r\n on the way in
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
-                         stdout=pipe, stderr=pipe, text=True, cwd=cwd,
-                         encoding="utf-8", errors="replace", **compat.session_kwargs())
+                         stdout=pipe, stderr=pipe, cwd=cwd, **compat.session_kwargs())
     _CHILDREN.add(p.pid)
+    text = lambda b: None if b is None else b.decode("utf-8", "replace").replace("\r\n", "\n")  # noqa: E731
     try:
-        out, err = p.communicate(input_text, timeout=timeout)
+        out, err = p.communicate(None if input_text is None else input_text.encode("utf-8"), timeout=timeout)
+        out, err = text(out), text(err)
     except subprocess.TimeoutExpired:
         _stop_group(p.pid)
         with contextlib.suppress(Exception):

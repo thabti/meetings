@@ -262,7 +262,9 @@ def scan(folders, days=90, max_depth=3, limit=LIMIT):
                             continue
                         if not entry.name.lower().endswith(drop.EXTS) or drop.note_id(path) in seen:
                             continue
-                        st = entry.stat(follow_symlinks=False)
+                        # Windows: a scandir entry's stat has st_ino/st_dev = 0, so it could never match the opened
+                        # file in _same_file; os.lstat gives the real identity on every system
+                        st = os.lstat(path) if os.name == "nt" else entry.stat(follow_symlinks=False)
                         kind = _file_kind(path, st, cutoff, excluded)
                         if not kind:
                             continue

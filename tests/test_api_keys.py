@@ -37,7 +37,8 @@ class KeyStore(unittest.TestCase):
         m = keys.masked("openrouter")
         self.assertTrue(m["configured"])
         self.assertNotIn("abcdefghijklmnop", json.dumps(m))          # the page never sees the key
-        self.assertEqual(stat.S_IMODE(os.stat(keys.PATH).st_mode), 0o600)
+        if os.name != "nt":   # Windows has no Unix modes; the file is in the user's own profile folder
+            self.assertEqual(stat.S_IMODE(os.stat(keys.PATH).st_mode), 0o600)
         keys.save("openrouter", model="openrouter/auto")             # change only the model: key kept
         self.assertEqual(keys.get("openrouter")[:2], ("sk-or-v1-abcdefghijklmnop1234", "openrouter/auto"))
         keys.save("openrouter", clear=True)

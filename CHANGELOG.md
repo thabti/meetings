@@ -11,6 +11,10 @@ Windows, checked end to end.
   next AI with a clear message instead of failing.
 - **Time zone:** the setup page shows the real zone name (Asia/Riyadh, not "Arab Standard Time"), and zone names
   are no longer refused on Windows, which has no zone database without an extra package.
+- **Prompts arrive exactly:** prompts go to the AI tools as UTF-8 bytes (a Windows text pipe turned every line break
+  into `\r\n`; the new end-to-end check caught it).
+- **Notes from other recorders on Windows:** the folder scan found only Zoom/Teams files named after the app; every file
+  it had to open was dropped (Windows reports no file identity in a folder listing, so the "same file" check failed).
 - **Attachments:** file names drop what Windows forbids (`< > : " | ? *`, trailing dots, CON/NUL…).
 - **CI:** on macOS, Linux and Windows, a stand-in Claude installed the way npm does it receives a schema and prompt
   full of special characters, longer than cmd.exe allows, byte for byte, and runs a real job on a demo meeting.
