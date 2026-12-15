@@ -1,4 +1,4 @@
-"""Every job name the app uses resolves to a module that imports (meetings/core/scripts.py). No network, no AI.
+"""Every job name the app uses resolves to a module that imports (src/meetings/core/scripts.py). No network, no AI.
 
 Run: python3 -X utf8 -I -m unittest discover -s tests -v      (from the repo root)
 """
@@ -8,7 +8,7 @@ import sys
 import unittest
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "src"))
 
 from meetings.core import scripts  # noqa: E402
 from meetings.system import service  # noqa: E402

@@ -1,5 +1,7 @@
 # personal settings + runtime state (never commit)
 config.json
+# bring-your-own API keys (src/meetings/core/keys.py)
+keys.jsonl
 exported.tsv
 *.lock
 .gemini-sync.lock
@@ -7,9 +9,9 @@ __pycache__/
 # build outputs
 notifier/
 schemas/
-meetings/ui/brand/Meetings.iconset/
-meetings/ui/brand/icon-1024.html
-meetings/ui/brand/notifier.applescript
+src/meetings/ui/brand/Meetings.iconset/
+src/meetings/ui/brand/icon-1024.html
+src/meetings/ui/brand/notifier.applescript
 .DS_Store
 
 # container secrets

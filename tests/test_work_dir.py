@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "src"))
 
 from meetings.core import compat, jobs, paths  # noqa: E402
 
@@ -43,7 +43,7 @@ class WorkDirTests(unittest.TestCase):
         self.assertEqual(r.stdout.strip(), "ok")
 
     def test_no_hard_coded_posix_temp_folder(self):
-        pkg = os.path.join(HERE, "meetings")
+        pkg = os.path.join(HERE, "src", "meetings")
         for root, _, files in os.walk(pkg):
             for f in files:
                 if f.endswith(".py"):

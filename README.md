@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="meetings/ui/brand/icon-1024.png" width="96" alt="Meetings logo">
+<img src="src/meetings/ui/brand/icon-1024.png" width="96" alt="Meetings logo">
 
 # Meetings
 
@@ -92,8 +92,8 @@ That's it. No admin rights, no Docker, no database server. The installer:
 3. ⚙️ starts it in the background at login (launchd, systemd or Task Scheduler);
 4. 🌐 opens the setup page in your browser.
 
-**Already installed?** Run the same command again: it sees the existing install and upgrades it in place (1.0.7 →
-1.0.8), backs up your notes first, keeps the previous version, keeps your settings and port, and opens your dashboard
+**Already installed?** Run the same command again: it sees the existing install and upgrades it in place (1.1.1 →
+1.2.0), backs up your notes first, keeps the previous version, keeps your settings and port, and opens your dashboard
 instead of the setup page. Your notes and backups are never touched. Settings left from an earlier uninstall are
 picked up again, and if port 8765 is taken by something else, a fresh install uses the next free port. To install a specific
 release instead of the latest code: `curl -fsSL …/install.sh | MEETINGS_REF=v1.0.0 sh` (Windows: set
@@ -201,9 +201,9 @@ Make a fresh backup of your notes first? [Y/n]
 - `meetings uninstall --keep-all` only stops the service; `--dry-run` shows what would happen.
 
 If the `meetings` command is gone, run the uninstaller directly:
-`sh ~/Library/Application\ Support/Meetings/app/meetings/system/uninstall.sh` (macOS),
-`sh ~/.local/share/meetings/app/meetings/system/uninstall.sh` (Linux) or
-`& "$env:LOCALAPPDATA\Meetings\app\meetings\system\uninstall.ps1"` (Windows PowerShell).
+`sh ~/Library/Application\ Support/Meetings/app/src/meetings/system/uninstall.sh` (macOS),
+`sh ~/.local/share/meetings/app/src/meetings/system/uninstall.sh` (Linux) or
+`& "$env:LOCALAPPDATA\Meetings\app\src\meetings\system\uninstall.ps1"` (Windows PowerShell).
 
 Also remove the desktop app if you installed it (in its window: **⋮ → Uninstall Meetings**), and, if you added it to
 Claude Code, `claude mcp remove meetings`. uv and its Python stay installed for other tools; `uv python uninstall 3.12`

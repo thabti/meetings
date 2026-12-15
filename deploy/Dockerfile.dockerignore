@@ -8,8 +8,8 @@ exported.tsv
 __pycache__/
 notifier/
 schemas/
-meetings/ui/brand/Meetings.iconset/
-meetings/ui/brand/*.icns
+src/meetings/ui/brand/Meetings.iconset/
+src/meetings/ui/brand/*.icns
 launchd/
 deploy/
 .DS_Store

@@ -15,7 +15,7 @@ import unittest
 import zipfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "src"))
 
 from meetings.core import digest  # noqa: E402
 from meetings.sources import drop_folder as wf  # noqa: E402

@@ -7,8 +7,8 @@ How Meetings is put together, for anyone changing it. Rules for contributors (an
 
 ```
 install.sh  install.ps1     one-line installers (their URLs are published, so they stay at the top)
-meetings/                   the app: one Python package, standard library only
-  __main__.py               the single entry point: python meetings <command | job.py> [args]
+src/meetings/               the app: one Python package, standard library only
+  __main__.py               the single entry point: python src/meetings <command | job.py> [args]
   VERSION                   the release this code is
   core/  store/  sources/  google/  ai/  ask/  web/  system/      the code, by layer (below)
   ui/                       the pages (app.html, setup.html, install.html), the service worker, fonts, logos, icons
@@ -65,7 +65,7 @@ Everything starts the same way: `python -X utf8 -I <app>/meetings <argument>` (P
 | AI apps (MCP) | `meetings mcp_server.py` (stdio), or `http://localhost:8765/mcp` |
 | The installers | `meetings service.py install`, `meetings backup.py --now` (before an upgrade) |
 
-Job names are stable file names (`enrich.py`, `prep.py`…), listed in `meetings/core/scripts.py`. They are what the
+Job names are stable file names (`enrich.py`, `prep.py`…), listed in `src/meetings/core/scripts.py`. They are what the
 queue saves and what background services contain, so moving or renaming a module only changes its line there;
 earlier names stay as `ALIASES` (`export.py` → `anarlog.py`).
 

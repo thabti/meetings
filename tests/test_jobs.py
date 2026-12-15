@@ -12,7 +12,7 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "src"))
 
 from meetings.ai import attachments  # noqa: E402
 from meetings.core import jobs  # noqa: E402
@@ -128,7 +128,7 @@ class RunTests(unittest.TestCase):
             with open(os.path.join(d, "child.py"), "w") as f:
                 f.write(f"import time\ntime.sleep(3)\nopen({marker!r}, 'w').close()\n")
             with open(os.path.join(d, "job.py"), "w") as f:   # a job that runs the child through run_cli
-                f.write(f"import sys\nsys.path.insert(0, {HERE!r})\nfrom meetings.core import jobs\n"
+                f.write(f"import sys\nsys.path.insert(0, {os.path.join(HERE, 'src')!r})\nfrom meetings.core import jobs\n"
                         f"jobs.run_cli([sys.executable, {os.path.join(d, 'child.py')!r}], timeout=60)\n")
             job = subprocess.Popen([sys.executable, "-I", os.path.join(d, "job.py")])
             time.sleep(1.0)
@@ -206,7 +206,7 @@ class AttachmentRetryTests(unittest.TestCase):
 class ProjectIdStripTests(unittest.TestCase):
     def test_meeting_ids_removed_but_not_product_names(self):
         import re
-        with open(os.path.join(HERE, "meetings", "ai", "projects.py"), encoding="utf-8") as f:
+        with open(os.path.join(HERE, "src", "meetings", "ai", "projects.py"), encoding="utf-8") as f:
             src = f.read()
         self.assertNotIn(r'r"\s*\(?\bM\d+\b\)?"', src)   # the old pattern ate "M365"
         idmap = {"M1": 1, "M3": 3}

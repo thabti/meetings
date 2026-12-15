@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 (2026-12-15)
+
+- **Notes from other recorders:** look for recent transcript exports in folders you choose, then review and import
+  selected files. An optional daily Home reminder checks only the folders you allowed.
+- **Bring your own API key:** OpenRouter, Claude API or OpenAI keys, tested before they are saved and kept on this
+  computer. Settings has a "Setup & AI" tab that walks through setup again.
+- **Cleaner AI setup step:** one plain list, one line per tool with its status, one action; no banners or badges.
+- **`src/` layout:** the package moved from `meetings/` to `src/meetings/` (imports are unchanged). The installers,
+  the background jobs and `meetings uninstall` handle both layouts, so upgrading from 1.1.0 and going back both work.
+
 ## 1.1.1 (2026-12-15)
 
 - **Windows:** AI jobs and the Google connector check failed with "NotADirectoryError: [WinError 267] The directory

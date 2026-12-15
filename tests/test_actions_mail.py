@@ -5,7 +5,7 @@ import unittest
 from unittest import mock
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "src"))
 
 from meetings.ai import dedupe_actions  # noqa: E402
 from meetings.google import mail_reply  # noqa: E402
