@@ -91,6 +91,7 @@ def run_cli(cmd, input_text=None, timeout=900, cwd=None, capture=True):
     (e.g. a log). Returns a CompletedProcess."""
     _install_stop_handlers()
     cwd = work_dir(cwd)
+    cmd = compat.argv(cmd)   # Windows: npm .cmd shims run as node + script, never through cmd.exe
     pipe = subprocess.PIPE if capture else None
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
                          stdout=pipe, stderr=pipe, text=True, cwd=cwd,

@@ -17,6 +17,7 @@ import subprocess
 import threading
 import time
 
+from meetings.core import compat
 from meetings.core import paths
 
 TOOLS = {
@@ -77,7 +78,7 @@ def status(tool):
     if not exe:
         return {"installed": False, "signed_in": False, "detail": "", **install_commands(tool)}
     try:
-        r = subprocess.run([exe, *TOOLS[tool]["status"]], capture_output=True, text=True, timeout=25,
+        r = subprocess.run(compat.argv([exe, *TOOLS[tool]["status"]]), capture_output=True, text=True, timeout=25,
                            encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL)
         res = (parse_claude if tool == "claude" else parse_codex)(r.stdout + ("" if tool == "claude" else r.stderr), r.returncode)
     except (OSError, subprocess.SubprocessError) as ex:
@@ -143,13 +144,13 @@ def _run(tool, exe):
         if use_pty:
             import pty
             master, slave = pty.openpty()
-            p = subprocess.Popen([exe, *TOOLS[tool]["login"]], stdin=slave, stdout=slave, stderr=slave, close_fds=True,
+            p = subprocess.Popen(compat.argv([exe, *TOOLS[tool]["login"]]), stdin=slave, stdout=slave, stderr=slave, close_fds=True,
                                  start_new_session=True, env=env)
             os.close(slave)
             src = master
             write = lambda b: os.write(master, b)  # noqa: E731
         else:
-            p = subprocess.Popen([exe, *TOOLS[tool]["login"]], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            p = subprocess.Popen(compat.argv([exe, *TOOLS[tool]["login"]]), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                  stderr=subprocess.STDOUT, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             src = p.stdout
 

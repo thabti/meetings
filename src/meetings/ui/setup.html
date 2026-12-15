@@ -728,7 +728,9 @@ function fill() {
   if (!touched.me) $('#me').value = set.me || '';
   if (!touched.dataDir) $('#dataDir').value = set.data_dir || s.notes.path;
   if (!touched.backupDir) $('#backupDir').value = set.backup_dir || s.backups?.path || '';
-  $('#tz').textContent = s.timezone || 'Unknown';
+  // the browser knows the IANA name on every system (Windows only has names like "Arab Standard Time")
+  let browserTz = ''; try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
+  $('#tz').textContent = (/^[A-Za-z_]+\/[A-Za-z_\/+-]+$|^UTC$/.test(s.timezone || '') ? s.timezone : browserTz || s.timezone) || 'Unknown';
   // Sources
   const an = s.anarlog || {};
   pill('#srcAnarlog', !an.supported ? ['Mac only', ''] : an.detected ? ['Detected', 'ok'] : ['Not found', '']);

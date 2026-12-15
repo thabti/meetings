@@ -78,7 +78,7 @@ def sync():
            "--allowedTools", "mcp__claude_ai_Google_Sheets__get_values", "--no-session-persistence",
            "--model", os.environ.get("PORTFOLIO_MODEL", "haiku")]
     with usage.measure("llm", "claude", model=cmd[-1], in_chars=len(prompt)) as event:
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=900, cwd=compat.TMP)
+        r = subprocess.run(compat.argv(cmd), input=prompt, capture_output=True, text=True, timeout=900, cwd=compat.TMP)
         if r.returncode != 0:
             usage.claude_stats(r.stdout)
             sys.exit(f"claude failed: {(r.stderr or r.stdout)[-300:]}")

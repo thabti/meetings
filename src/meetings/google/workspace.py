@@ -116,7 +116,7 @@ def _read(service, action, args, timeout, event):
     if not exe:
         return "missing", "gwscli is not installed"
     try:
-        r = subprocess.run([exe, service, action, *args_to_argv(args)], stdin=subprocess.DEVNULL,
+        r = subprocess.run(compat.argv([exe, service, action, *args_to_argv(args)]), stdin=subprocess.DEVNULL,
                            capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
         return "error", f"timed out after {timeout}s"
@@ -213,7 +213,7 @@ def parse_help(text):
 def _probe_cli(name, cmd, timeout, connector=False):
     kind, provider = ("tool", "claude") if connector else ("gws", "gwscli")
     with usage.measure(kind, provider, name) as event:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
+        r = subprocess.run(compat.argv(cmd), capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL,
                            **({"cwd": compat.TMP} if connector else {}))
         event.update(status="error" if r.returncode else "ok", out_chars=len(r.stdout),
                      error=f"exit {r.returncode}" if r.returncode else "")
@@ -418,12 +418,12 @@ def login_start(on_done=None, timeout=600):
             if use_pty:
                 import pty
                 master, slave = pty.openpty()
-                p = subprocess.Popen([exe, *login_args()], stdin=slave, stdout=slave, stderr=slave, close_fds=True,
+                p = subprocess.Popen(compat.argv([exe, *login_args()]), stdin=slave, stdout=slave, stderr=slave, close_fds=True,
                                      start_new_session=True)
                 os.close(slave)
                 src = master
             else:
-                p = subprocess.Popen([exe, *login_args()], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                p = subprocess.Popen(compat.argv([exe, *login_args()]), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 src = p.stdout
         except OSError as ex:

@@ -106,6 +106,10 @@ class AttachmentTests(unittest.TestCase):
         self.assertEqual(attachments.safe_name("a/b\\c:d.pdf"), "b_c_d.pdf")
         self.assertEqual(attachments.safe_name(".hidden"), "hidden")
         self.assertEqual(attachments.safe_name(""), "attachment")
+        self.assertEqual(attachments.safe_name('Q4 "final" <v2>?.pdf'), "Q4 _final_ _v2_.pdf")   # Windows-safe
+        self.assertEqual(attachments.safe_name("notes. "), "notes")
+        self.assertEqual(attachments.safe_name("CON.txt"), "_CON.txt")
+        self.assertEqual(attachments.safe_name("a|b*c"), "a_b_c")
 
     def test_store_never_overwrites(self):
         a, b = os.path.join(self.d, "a"), os.path.join(self.d, "b")

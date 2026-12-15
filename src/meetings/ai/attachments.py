@@ -167,8 +167,13 @@ def safe_id(mid):
 
 
 def safe_name(name):
-    n = re.sub(r"[\x00-\x1f/\\:]+", "_", str(name).rsplit("/", 1)[-1]).strip().lstrip(".")   # same result on every OS
-    return (n or "attachment")[:150]
+    # what Windows forbids (< > : " / \\ | ? * and control characters, trailing dots and spaces, CON/NUL/COM1…),
+    # removed on every OS so a meeting's attachments get the same names everywhere
+    n = re.sub(r'[\x00-\x1f<>:"/\\|?*]+', "_", str(name).rsplit("/", 1)[-1]).strip().lstrip(".")
+    n = (n or "attachment")[:150].rstrip(" .") or "attachment"
+    if re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?", n):
+        n = "_" + n
+    return n
 
 
 def sha1(path):

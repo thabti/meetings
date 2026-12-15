@@ -25,6 +25,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))  # the app folder (repo root)
+from meetings.core import compat  # noqa: E402
 from meetings.core import paths  # noqa: E402
 from meetings.core import scripts  # noqa: E402
 
@@ -239,15 +240,24 @@ def _timezone(v):
     v = _text(v, "timezone", 64, allow_empty=True)
     if v and not TZ.match(v):
         raise ValueError("timezone must look like Europe/Paris")
-    if v:
+    if v and _tz_database():
         try:
             import zoneinfo
             zoneinfo.ZoneInfo(v)
-        except ImportError:
-            pass
         except Exception:  # noqa: BLE001 - zoneinfo raises several kinds for an unknown name
             raise ValueError(f"unknown timezone {v}") from None
-    return v
+    return v   # no database to check against (Windows without tzdata): the Area/City shape is all we can check
+
+
+def _tz_database():
+    """True when Python can look up zone names. Windows has no zone database unless the tzdata package is
+    installed (the app is standard library only), and then every name would look unknown."""
+    try:
+        import zoneinfo
+        zoneinfo.ZoneInfo("UTC")
+        return True
+    except Exception:  # noqa: BLE001 - ImportError or ZoneInfoNotFoundError
+        return False
 
 
 def _hide_demo(v):
@@ -306,7 +316,7 @@ def _find(cmd, env):
 
 def _version(exe, args):
     try:
-        r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+        r = subprocess.run(compat.argv([exe, *args]), capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as ex:
         return None, str(ex)[:200]
     text = (r.stdout or r.stderr or "").strip()
@@ -425,6 +435,10 @@ def demo(force=False):
 
 
 def local_timezone():
+    """This computer's zone as an IANA name (Europe/Paris) when it can be known here; '' otherwise. On Windows the
+    system only has its own names ("Arab Standard Time"), so '' and the setup page uses the browser's zone."""
+    if os.name == "nt":
+        return os.environ.get("TZ", "") if TZ.match(os.environ.get("TZ", "")) else ""
     try:
         link = os.path.realpath("/etc/localtime")
         if "zoneinfo/" in link:
@@ -731,7 +745,7 @@ def google_client(body):
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(raw)
     try:
-        r = subprocess.run([exe, "auth", "setup", f"--oauth_client_file={path}"], capture_output=True, text=True,
+        r = subprocess.run(compat.argv([exe, "auth", "setup", f"--oauth_client_file={path}"]), capture_output=True, text=True,
                            timeout=60, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError) as ex:
         return 500, {"error": str(ex)[:300]}

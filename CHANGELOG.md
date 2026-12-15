@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.2.2 (2026-12-15)
+
+Windows, checked end to end.
+
+- **Claude Code and Codex installed with npm** (`claude.cmd`, `codex.cmd`) now start directly (node + their script),
+  never through cmd.exe, which mangled arguments with quotes, `&`, `|`, `<`, `>`, `%` (the JSON schema of every AI
+  call) and capped the line at 8,191 characters. Applies to every outside tool the app starts.
+- **Gemini:** a prompt too long for the Windows command line (Gemini takes it as an argument) now moves on to the
+  next AI with a clear message instead of failing.
+- **Time zone:** the setup page shows the real zone name (Asia/Riyadh, not "Arab Standard Time"), and zone names
+  are no longer refused on Windows, which has no zone database without an extra package.
+- **Attachments:** file names drop what Windows forbids (`< > : " | ? *`, trailing dots, CON/NUL…).
+- **CI:** on macOS, Linux and Windows, a stand-in Claude installed the way npm does it receives a schema and prompt
+  full of special characters, longer than cmd.exe allows, byte for byte, and runs a real job on a demo meeting.
+
 ## 1.2.1 (2026-12-15)
 
 - **Setup puts Claude first:** the AI step comes right after your name, Claude Code is first and recommended, its

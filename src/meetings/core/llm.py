@@ -11,6 +11,7 @@ import datetime as dt
 import hashlib
 import json
 import os
+import subprocess
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))  # the app folder (repo root)
 from meetings.core import paths  # noqa: E402
@@ -93,10 +94,16 @@ def _codex(prompt, schema, timeout):
     return _parse(msg)
 
 
+WIN_CMDLINE_MAX = 32000   # Windows caps a whole command line at 32,767 characters
+
+
 def _antigravity(prompt, schema, timeout):
-    r = _run([BINS["antigravity"], "-p", PREFIX + prompt, "--output-format", "json",
-              "--json-schema", json.dumps(schema), "--sandbox", "--disable-slash-commands",
-              "--print-timeout", f"{timeout}s"], None, timeout + 30)
+    cmd = [BINS["antigravity"], "-p", PREFIX + prompt, "--output-format", "json",
+           "--json-schema", json.dumps(schema), "--sandbox", "--disable-slash-commands", "--print-timeout", f"{timeout}s"]
+    if os.name == "nt" and len(subprocess.list2cmdline(cmd)) > WIN_CMDLINE_MAX:
+        # agy takes the prompt as an argument; a long one (a transcript) cannot be passed on Windows: next provider
+        raise RuntimeError("prompt too long for Gemini on Windows (it takes the prompt on the command line)")
+    r = _run(cmd, None, timeout + 30)
     try:
         out = json.loads(r.stdout or "{}")
     except ValueError:

@@ -69,6 +69,15 @@ jobs:
           python-version: "3.12"
       - name: First run end to end (setup page, name, demo, links, finish)
         run: python -X utf8 -I tools/e2e.py --port 8775
+      - name: AI calls end to end with a stand-in Claude (installed like npm does, claude.cmd on Windows)
+        shell: bash
+        env:
+          MEETINGS_HOME: ${{ runner.temp }}/meetings-home
+          MEETING_NOTES_DIR: ${{ runner.temp }}/meetings-notes
+          MEETINGS_BACKUP_DIR: ${{ runner.temp }}/meetings-backups
+        run: |
+          node --version
+          python -X utf8 -I tools/e2e_ai.py --app "$MEETINGS_HOME/app" --port 8775
       - name: Running the installer again upgrades in place (macOS / Linux)
         if: runner.os != 'Windows'
         env:

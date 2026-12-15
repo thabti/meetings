@@ -2,6 +2,7 @@
 or link, and desktop notifications. Stdlib only; every function degrades quietly where a system lacks the feature."""
 import contextlib
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -12,6 +13,39 @@ from meetings.core import paths
 
 WINDOWS = os.name == "nt"
 TMP = tempfile.gettempdir()   # neutral working folder for tools (was /tmp)
+
+
+_SHIM = re.compile(r'"%~?dp0%?\\?([^"%]+)"\s*%\*')   # npm's cmd shim: ... "%dp0%\node_modules\pkg\cli.js" %*
+
+
+def argv(cmd, windows=None):
+    """The command to start an outside tool (claude, codex, gwscli…) with. On Windows a tool installed with npm is a
+    `.cmd` file; starting one goes through cmd.exe, which mangles arguments with quotes, & | < > ^ % (our JSON schemas,
+    prompts) and caps the line at 8191 characters. So an npm shim is run the way npm itself runs it: node + its
+    script (or the .exe it wraps). Anything else, and every other system, is returned unchanged."""
+    windows = WINDOWS if windows is None else windows
+    cmd = list(cmd)
+    if not (windows and cmd and str(cmd[0]).lower().endswith((".cmd", ".bat"))):
+        return cmd
+    shim = str(cmd[0])
+    try:
+        with open(shim, encoding="utf-8", errors="replace") as f:
+            m = None
+            for m in _SHIM.finditer(f.read()):
+                pass   # the last match is the program line
+    except OSError:
+        return cmd
+    if not m:
+        return cmd
+    here = os.path.dirname(shim)
+    target = os.path.normpath(os.path.join(here, m.group(1).replace("\\", os.sep).replace("/", os.sep)))
+    if not os.path.isfile(target):
+        return cmd
+    if target.lower().endswith(".exe"):
+        return [target, *cmd[1:]]
+    node = os.path.join(here, "node.exe")
+    node = node if os.path.isfile(node) else (shutil.which("node") or "")
+    return [node, target, *cmd[1:]] if node else cmd
 if WINDOWS:
     import msvcrt
 else:
