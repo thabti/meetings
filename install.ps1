@@ -109,8 +109,8 @@ function Install-Meetings {
     }
     $Versions = Join-Path $AppHome 'versions'
     $VDir = Join-Path $Versions $Name
-    $N = 2; $Base = $Name
-    while (Test-Path $VDir) { $Name = "${Base}_$N"; $VDir = Join-Path $Versions $Name; $N++ }   # two runs in one second
+    $K = 2; $Base = $Name
+    while (Test-Path $VDir) { $Name = "${Base}_$K"; $VDir = Join-Path $Versions $Name; $K++ }   # two runs in one second
     if ($Dry) { DryNote "create $VDir" } else { New-Item -ItemType Directory -Force -Path $Versions | Out-Null }
 
     if ($FromHere) {

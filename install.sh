@@ -105,7 +105,7 @@ main() {
     SRC=""; NAME="$REF_SAFE-$STAMP"; ORIGIN="github:$MEETINGS_REPO@$MEETINGS_REF"
   fi
   VDIR="$APP_HOME/versions/$NAME"
-  N=2; while [ -e "$VDIR" ]; do VDIR="$APP_HOME/versions/${NAME}_$N"; N=$((N + 1)); done   # two runs in one second
+  K=2; while [ -e "$VDIR" ]; do VDIR="$APP_HOME/versions/${NAME}_$K"; K=$((K + 1)); done   # two runs in one second (N is a colour)
   NAME=$(basename "$VDIR")
   if [ -e "$APP_HOME/app" ] && [ ! -L "$APP_HOME/app" ]; then
     die "$APP_HOME/app exists and is not a link made by this installer; move it away yourself, then run again"
