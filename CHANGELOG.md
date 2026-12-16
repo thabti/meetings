@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.8 (2026-12-16)
+
+- **Update from the app:** when a new version is out, a small card in the sidebar says so, with Update and What's
+  new. Update installs it (about a minute; notes and settings are kept) and the page reloads by itself. The app asks
+  GitHub at most every 6 hours; × hides the card until the next version. Turn it off with `"update_check": false` in
+  config.json. `meetings upgrade` now also moves a release install to the newest release.
+- **Project header fixed:** the "Gathering…" and "Suggested Chat spaces" line moved under the header, with the first
+  two spaces and "and N more" (the full list on hover). It used to squeeze the name and status into a narrow column.
+- **Meeting header:** the Join button and ⋯ are the same height; "Started 3 min ago" matches the rest of the line.
+
 ## 1.2.7 (2026-12-15)
 
 - **Simpler meeting header:** one quiet line under the title: date and time · status · project · people. Changing the

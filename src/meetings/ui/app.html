@@ -145,6 +145,19 @@ body:has(.ppitem .psq:hover) #pinTip footer::after { content: "Click the square 
 .navc .navhd { flex-direction: column; height: auto; gap: 8px; } .navc .brand { padding-left: 0; justify-content: center; flex: none; }
 .navc .tabs button, .navc .navbtn { justify-content: center; padding: 0; }
 .navfoot { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.upd { position: relative; border: 1px solid var(--line); border-radius: 10px; background: var(--card, #fff); padding: 9px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.upd b { font-size: 12.5px; } .upd .ux { color: var(--muted); }
+.upd .ub { display: flex; gap: 10px; align-items: center; margin-top: 5px; }
+.upd .ub button, .upd .ub a { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }
+.upd .ub .ugo { background: var(--accent); color: #fff; border-radius: 6px; padding: 3px 10px; font-weight: 600; }
+.upd .ub > * { white-space: nowrap; }
+.upd .ux2 { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 6px; color: var(--muted); font-size: 15px; line-height: 1; }
+.upd .ux2:hover { background: var(--soft-2); color: var(--text); } .navc .upd .ux2 { display: none; }
+.upd .ub a:hover, .upd .ub button:not(.ugo):hover { color: var(--text); }
+.upd .urow { display: flex; gap: 7px; align-items: center; }
+.upd .spin { width: 11px; height: 11px; flex: none; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: qvspin .8s linear infinite; }
+.upd .udot { display: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.navc .upd { padding: 8px 0; align-items: center; cursor: pointer; } .navc .upd > :not(.urow), .navc .upd .ub { display: none; } .navc .upd .udot { display: block; }
 .navfoot .st2 { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); padding: 2px 10px; white-space: nowrap; }
 .navc .navfoot .st2 { justify-content: center; padding: 2px 0; }
 .results { position: absolute; top: 40px; left: 0; width: 440px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 16px 32px -16px rgba(40,30,10,.25); padding: 4px; z-index: 20; max-height: 360px; overflow: auto; }
@@ -221,7 +234,10 @@ body:has(.ppitem .psq:hover) #pinTip footer::after { content: "Click the square 
 .hproj .projectDot { margin: 0; flex: none; } .hproj + .hproj { margin-left: 10px; }
 .hmeta .hproj, .hmeta .attendees { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .hmeta > span + span::before { content: '·'; margin: 0 7px; color: var(--muted); }
-.hmeta .tag { margin-right: 0; }
+.hmeta .tag { margin-right: 0; font-size: 11px; line-height: 18px; vertical-align: 0; }
+.hmeta .joinwhen { font-size: inherit; font-weight: 500; margin-left: 7px; }
+.meetingActions > .btn2, .meetingActions .meetingMenu > summary.btn2 { height: 34px; box-sizing: border-box; padding: 0 12px; border-radius: 9px; font-size: 13px; justify-content: center; }
+.meetingActions .meetingMenu > summary.btn2 { min-width: 38px; padding: 0 10px; }
 .hproj { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 0; font: inherit; color: var(--text-2); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .hproj:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
 
@@ -655,7 +671,9 @@ details.brief .sub { font-size: 10.5px; font-weight: 600; text-transform: upperc
 .rstep .d { grid-column: 2; color: var(--muted); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phead .meta { margin-top: 8px; }
 .pacts { display: flex; gap: 8px; align-items: center; } .pacts .bbtn, .pacts .btn2 { height: 32px; padding: 0 12px; font-size: 13px; }
-.phead .rfwrap { min-width: 240px; } .phead .rfwrap .small { text-align: right; }
+.phead .rfwrap { flex: none; }
+.pgline { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; margin-top: 10px; color: var(--text-2); }
+.pgsp { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .pgather { display: inline-flex; gap: 6px; align-items: center; color: var(--text-2); } .pgather .spin { width: 11px; height: 11px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: qvspin .8s linear infinite; }
 .rfwrap { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .rfpop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 25; width: 300px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
@@ -1178,6 +1196,7 @@ mark.hl { cursor: pointer; }
     <div class="pinproj" id="pinproj" hidden></div>
     <div class="navsp"></div>
     <div class="navfoot">
+      <div class="upd" id="upd" hidden role="status"></div>
       <button class="navbtn" data-tab="settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lbl">Settings</span></button>
       <div class="refresh" id="refresh"><button id="refresh-btn" title="Sync Anarlog, Google Meet notes, email &amp; Drive, then summaries"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg><span class="lbl" id="refresh-t">Refresh</span></button><button class="att" id="att" hidden title="Background work that keeps failing"></button><div class="rpop" id="rpop" hidden></div></div>
       <button class="navbtn navtg" id="navtg" title="Collapse sidebar (⌘\)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg><span class="lbl">Collapse</span></button>
@@ -2927,8 +2946,9 @@ function gatherStatus(p) {
   const msg = busy ? 'Gathering email, Drive, Calendar, Chat, Jira and Confluence…' + (jobs.includes('queued') ? ' Queued offline.' : '')
     : jobs.includes('error') ? 'Some project searches failed.' : '';
   if (busy) { clearTimeout(window._gatherT); window._gatherT = setTimeout(() => load(), 4000); }  // results show up without a reload
-  return `${msg ? `<span class="small pgather" role="status"><span class="spin"></span>${msg}</span>` : ''}
-    ${spaces.length ? `<p class="small">Suggested Chat spaces: ${spaces.map(x => esc(x.name)).join(', ')} · <button class="more" data-plink="${esc(p.name)}">Link</button></p>` : ''}`;
+  const names = spaces.map(x => x.name), more = names.length - 2;
+  const sp = names.length ? `<span class="pgsp" title="${esc(names.join('\n'))}">Suggested Chat spaces: ${esc(names.slice(0, 2).join(', '))}${more > 0 ? ` and ${more} more` : ''} · <button class="more" data-plink="${esc(p.name)}">Link</button></span>` : '';
+  return msg || sp ? `<div class="pgline small">${msg ? `<span class="pgather" role="status">${busy ? '<span class="spin"></span>' : ''}${msg}</span>` : ''}${sp}</div>` : '';
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-pnew],[data-pcancel],[data-pedit],[data-plink]');
@@ -3302,7 +3322,7 @@ function viewProject(p) {
       <div class="meta"><span class="pst big ${p.manual?.status ? 'mine' : ''}" data-pset="${esc(p.name)}" data-f="status" title="Click to change"><span class="st ${p.status}"></span>${stLabel[p.status]} <span class="caret">▾</span></span>
         <span class="stage ${p.manual?.stage ? 'mine' : ''}" data-pset="${esc(p.name)}" data-f="stage" title="Click to change">${esc(p.stage)} <span class="caret">▾</span></span>
         <span class="pcat2 ${p.manual?.category ? 'mine' : ''}" data-pset="${esc(p.name)}" data-f="category" title="Click to change">${esc(p.category)} <span class="caret">▾</span></span>${p.lead ? `<span>${esc(p.lead)}</span>` : ''}</div></div>
-      <div class="rfwrap"><div class="pacts">${refreshBtn.replace('title="', `title="${pc.generated_at ? `Email, Drive &amp; Chat checked ${ago(pc.generated_at)}` : 'Email, Drive &amp; Chat not checked yet'}. `)}<button class="btn2 pmenu1" data-pcmenu="${esc(p.name)}" data-head="1" aria-label="Project menu" title="More">⋯</button></div>${rfBox}${gatherStatus(p)}</div></div>
+      <div class="rfwrap"><div class="pacts">${refreshBtn.replace('title="', `title="${pc.generated_at ? `Email, Drive &amp; Chat checked ${ago(pc.generated_at)}` : 'Email, Drive &amp; Chat not checked yet'}. `)}<button class="btn2 pmenu1" data-pcmenu="${esc(p.name)}" data-head="1" aria-label="Project menu" title="More">⋯</button></div>${rfBox}</div></div>${gatherStatus(p)}
     ${projectCategoryStatus(p)}
     <div class="tldr"><p class="label">${yours ? 'Your description' : `Where it stands <span class="by">· ${provName(D.projects.provider)} · ${ago(D.projects.generated_at)}</span> ${reclassifyBtn()}`}</p><p style="margin:0">${esc(p.summary)}</p></div>
     ${chatSide() ? '' : `<section style="margin-top:16px;max-width:1180px">${chatBlock('p:' + p.name, {placeholder: `Ask about ${p.name}… e.g. What is blocking it? What changed this week?`})}</section>`}
@@ -5694,11 +5714,60 @@ async function load(fromSnap) {
 }
 async function poll() {
   try { const v = await (await fetch('/api/version', {cache: 'no-store'})).json();
+    if (v.app && UPD.app && v.app !== UPD.app) return location.reload();   // a new version is running (meetings upgrade)
+    UPD.app ||= v.app;
     const wasDown = !NET.server; serverUp(); NET.online = v.online !== false;
     if (wasDown || OUTBOX.length) return resync();
     if (!D || v.version !== D.version) await load(); else renderNet();
   } catch (e) { serverDown(); }
 }
+// ---------- update card: a newer release is out (the server asks GitHub at most every 6 hours) ----------
+const UPD = {s: null, busy: false, from: '', t0: 0, err: '', app: ''};
+async function checkUpdate(force) {
+  try { const s = await (await fetch('/api/update' + (force ? '?force=1' : ''), {cache: 'no-store'})).json(); UPD.s = s;
+    if (s.upgrading && !UPD.busy) { UPD.busy = true; UPD.from = s.current; UPD.t0 = Date.now(); waitUpgrade(); }
+  } catch (e) { return; }
+  renderUpd();
+}
+function renderUpd() {
+  const box = $('#upd'), s = UPD.s; if (!box) return;
+  let later = ''; try { later = localStorage.getItem('mtg-upd-later') || ''; } catch (e) { /* private window */ }
+  const show = s && (UPD.busy || UPD.err || s.failed || (s.available && later !== s.latest));
+  box.hidden = !show; if (!show) return;
+  const url = /^https:\/\/github\.com\//.test(s.url || '') ? s.url : '';
+  if (UPD.busy) { box.title = 'Downloading and installing. The dashboard restarts by itself; your notes and settings are kept.';
+    box.innerHTML = `<div class="urow"><span class="spin"></span><b class="lbl">Updating to ${esc(s.latest || s.target || 'the new version')}…</b></div><span class="ux">The page reloads when it’s done</span>`; return; }
+  if (UPD.err || s.failed) { box.title = s.log || UPD.err || '';
+    box.innerHTML = `<div class="urow"><span class="udot"></span><b class="lbl">Update didn’t finish</b></div><span class="ux">${esc(UPD.err || 'Try again, or run “meetings upgrade” in Terminal.')}</span><div class="ub"><button class="ugo" data-upgo>Try again</button></div><button class="ux2" data-uplater title="Hide" aria-label="Hide">×</button>`; return; }
+  box.title = `Meetings ${s.latest} is available (you have ${s.current})`;
+  box.innerHTML = `<div class="urow"><span class="udot" title="Update available"></span><b class="lbl">Meetings ${esc(s.latest)} is out</b></div><span class="ux">You have ${esc(s.current)}</span><div class="ub"><button class="ugo" data-upgo>Update</button>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">What’s new</a>` : ''}</div><button class="ux2" data-uplater title="Not now: ask again for the next version" aria-label="Not now">×</button>`;
+}
+async function startUpgrade() {
+  const s = UPD.s; if (!s || UPD.busy) return;
+  if (!confirm(`Update Meetings to ${s.latest}?\n\nIt takes about a minute. The dashboard restarts by itself; your notes and settings are kept.`)) return;
+  UPD.err = ''; UPD.busy = true; UPD.from = s.current; UPD.t0 = Date.now(); renderUpd();
+  try { const r = await postNow('/api/upgrade', {}); const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) { UPD.busy = false; UPD.err = j.error || `The server said ${r.status}`; return renderUpd(); }
+  } catch (e) { UPD.busy = false; UPD.err = 'Couldn’t reach the dashboard server.'; return renderUpd(); }
+  waitUpgrade();
+}
+async function waitUpgrade() {   // the server goes away and comes back with the new version: then reload
+  while (UPD.busy) {
+    await new Promise(ok => setTimeout(ok, 3000));
+    try { const v = await (await fetch('/api/version', {cache: 'no-store'})).json();
+      if (v.app && v.app !== UPD.from) { location.reload(); return; }
+      if (Date.now() - UPD.t0 > 20000) {   // still the old version: is the upgrade still running?
+        const s = await (await fetch('/api/update', {cache: 'no-store'})).json();
+        if (!s.upgrading && s.current === UPD.from) { UPD.busy = false; UPD.s = s; if (!s.failed) UPD.err = 'The new version didn’t start. Run “meetings upgrade” in Terminal to see why.'; renderUpd(); return; }
+      }
+    } catch (e) { /* restarting */ }
+    if (Date.now() - UPD.t0 > 10 * 60e3) { UPD.busy = false; UPD.err = 'Still not back after 10 minutes. Run “meetings status” in Terminal.'; renderUpd(); return; }
+  }
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-upgo]')) return startUpgrade();
+  if (e.target.closest('[data-uplater]')) { try { localStorage.setItem('mtg-upd-later', UPD.s?.latest || ''); } catch (er) { /* private window */ } UPD.err = ''; if (UPD.s) UPD.s.failed = false; return renderUpd(); }
+});
 // ---------- quick view: emails (whole thread + attachments) and Drive files in a panel from the right ----------
 const QV = {stack: [], cur: null, timer: null, idx: null, idxD: null};
 const REPLYI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 17-5-5 5-5"/><path d="M4 12h11a5 5 0 0 1 5 5v2"/></svg>';
@@ -6083,7 +6152,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault(); e.stopPropagation(); mrOpen(e.key.toLowerCase() === 'a' ? 'all' : 'one'); }
 }, true);
 document.addEventListener('keydown', e => { if (QV.cur && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key.startsWith('Page'))) deckKey(e); }, true);
-boot(); setInterval(poll, 30000); setInterval(() => { if (!NET.server) poll(); }, 8000);
+boot(); setInterval(poll, 30000); setTimeout(checkUpdate, 8000); setInterval(checkUpdate, 3600e3); setInterval(() => { if (!NET.server) poll(); }, 8000);
 setTimeout(() => googleCheck(false), 3000); setInterval(() => googleCheck(false), 15 * 60000);  // Google access: sidebar dot when broken
 window.addEventListener('online', () => poll()); window.addEventListener('offline', () => { NET.online = false; renderNet(); });
 setInterval(() => { if (D && S.panel === 'day') drawSide(); }, 60000);

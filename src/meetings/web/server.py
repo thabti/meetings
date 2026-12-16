@@ -1881,6 +1881,10 @@ class H(BaseHTTPRequestHandler):
             elif path == "/api/version":
                 self.send(200, json.dumps({"version": data_key(), "app": paths.app_version(), "refresh": REFRESH,
                                            "online": NET["online"], "queued": len(QUEUE)}), "application/json")
+            elif path == "/api/update":  # is a newer release out? (GitHub, at most every 6 hours; the page's update card)
+                from meetings.system import updates
+                force = "force" in parse_qs(urlparse(self.path).query)
+                self.send(200, json.dumps(updates.status(force=force)), "application/json")
             elif path == "/sw.js":  # service worker: offline page shell + cached meeting details
                 p = os.path.join(HERE, "src", "meetings", "ui", "sw.js")
                 st = os.stat(p)
@@ -2043,6 +2047,10 @@ class H(BaseHTTPRequestHandler):
                 self.send(200, json.dumps({"ok": True}), "application/json")
                 threading.Timer(0.3, lambda: os._exit(0)).start()
                 return
+            if path == "/api/upgrade":   # the page's "Update": `meetings upgrade` to the newest release, detached
+                from meetings.system import updates
+                r = updates.start()
+                return self.send(200 if r.get("ok") else 409, json.dumps(r), "application/json")
             if path.startswith("/api/setup/"):
                 from meetings.web import setup_api
 

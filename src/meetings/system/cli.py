@@ -17,6 +17,7 @@ Installed as ~/.local/bin/meetings (macOS/Linux) or %LOCALAPPDATA%\\Meetings\\bi
 `<python> -X utf8 -I <APP_HOME>/app/src/meetings` (the package folder; src/meetings/__main__.py).
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -190,6 +191,12 @@ def upgrade(dry=False):
         if src.get(k):
             env.setdefault(f"MEETINGS_{k.upper()}", src[k])
     repo, ref = env.get("MEETINGS_REPO") or "thabti/meetings", env.get("MEETINGS_REF") or "main"
+    if not os.environ.get("MEETINGS_REF") and re.match(r"v\d", ref):   # installed from a release: go to the newest one
+        from meetings.system import updates
+        try:
+            ref = env["MEETINGS_REF"] = updates.latest_release(repo)["tag"]
+        except (OSError, ValueError) as ex:
+            print(f"Couldn't find the newest release ({ex}); reinstalling {ref}.")
     windows = paths.PLATFORM == "windows"
     local = src.get("source", "")[len("local:"):] if src.get("source", "").startswith("local:") else ""
     if local and os.path.exists(os.path.join(local, "install.ps1" if windows else "install.sh")):
