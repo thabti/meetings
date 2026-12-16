@@ -44,7 +44,26 @@ def host_ok(host):
     return host in ALLOWED_HOSTS or any(host == h or (h.startswith(".") and host.endswith(h)) for h in EXTRA_HOSTS)
 
 
+_NOTE_CACHE = {}   # path -> ((mtime_ns, size), (date, meta, sections))
+_TX_CACHE = {}     # path -> ((mtime_ns, size), text)
+_JSON_CACHE = {}   # path -> ((mtime_ns, size), data)
+
+
+def _cached_json(p):
+    st = os.stat(p)
+    sig = (st.st_mtime_ns, st.st_size)
+    hit = _JSON_CACHE.get(p)
+    if hit and hit[0] == sig:
+        return hit[1]
+    with open(p, encoding="utf-8") as f:
+        d = json.load(f)
+    _JSON_CACHE[p] = (sig, d)
+    return d
+
+
 def all_notes():
+    cfg_mod = __import__("meetings.core.config", fromlist=["_"])
+    hide_demo = demo.hidden()
     latest = {}
     for sub in ("Inbox", "Reviewed"):
         for dirpath, _, files in os.walk(os.path.join(ROOT, sub)):
@@ -53,24 +72,48 @@ def all_notes():
                     continue
                 p = os.path.join(dirpath, f)
                 try:
-                    with open(p, encoding="utf-8") as fh:
-                        meta, body = digest.front_matter(fh.read())
-                    d = dt.date.fromisoformat(str(meta.get("date", "")))
-                except (OSError, ValueError):
+                    st = os.stat(p)
+                    sig = (st.st_mtime_ns, st.st_size)
+                except OSError:
                     continue
-                if __import__("meetings.core.config", fromlist=["_"]).hidden(meta.get("title")):
+                hit = _NOTE_CACHE.get(p)
+                if hit and hit[0] == sig:
+                    d, meta, secs = hit[1]
+                else:
+                    try:
+                        with open(p, encoding="utf-8") as fh:
+                            meta, body = digest.front_matter(fh.read())
+                        d = dt.date.fromisoformat(str(meta.get("date", "")))
+                    except (OSError, ValueError):
+                        continue
+                    secs = digest.split_sections(body)
+                    _NOTE_CACHE[p] = (sig, (d, meta, secs))
+                if cfg_mod.hidden(meta.get("title")):
                     continue
-                if demo.hidden() and demo.is_demo_note(meta):
+                if hide_demo and demo.is_demo_note(meta):
                     continue
                 mid = str(meta.get("anarlog_id") or p)
                 prev = latest.get(mid)
-                if prev is None or os.path.getmtime(p) >= os.path.getmtime(prev["path"]):
-                    latest[mid] = {"id": mid, "path": p, "date": d, "meta": meta,
-                                   "reviewed": sub == "Reviewed", **digest.split_sections(body)}
+                if prev is None or st.st_mtime_ns >= prev["_mtime"]:
+                    latest[mid] = {"id": mid, "path": p, "date": d, "meta": meta, "_mtime": st.st_mtime_ns,
+                                   "reviewed": sub == "Reviewed", **secs}
     from meetings.sources import transcripts  # full Meet transcripts fetched later live next to the notes (Digests/transcripts)
     for mid, n in latest.items():
+        n.pop("_mtime", None)
         if not n["transcript"]:
-            n["transcript"] = re.sub(r"^<!--.*?-->\n", "", transcripts.load(mid)).strip()
+            tp = transcripts.path_for(mid)
+            try:
+                tst = os.stat(tp)
+                tsig = (tst.st_mtime_ns, tst.st_size)
+            except OSError:
+                continue
+            thit = _TX_CACHE.get(tp)
+            if thit and thit[0] == tsig:
+                n["transcript"] = thit[1]
+            else:
+                tx = re.sub(r"^<!--.*?-->\n", "", transcripts.load(mid)).strip()
+                _TX_CACHE[tp] = (tsig, tx)
+                n["transcript"] = tx
     return latest
 
 
@@ -400,30 +443,32 @@ ACTIVE = {"t": 0.0}  # last time you used the dashboard (POST /api/active): back
 def _run_task(t):
     from meetings.core import failures
     from meetings.core import taskq
-    outs, ok = [], True
-    for st in t["steps"]:
-        try:
-            r = subprocess.run([*scripts.cmd(st[0]), *st[1:]], capture_output=True, text=True,
-                               timeout=4 * 3600 if st[0] == "refresh_actions.py" else 3600, cwd=HERE)
-            rc, out = r.returncode, r.stdout + r.stderr
-        except subprocess.TimeoutExpired:
-            rc, out = 1, "timed out"
-        with open(os.path.join(LOG_DIR, "meeting-refresh.log"), "a") as log:
-            log.write(f"--- {dt.datetime.now():%F %T} [P{t['priority']}] {' '.join(st)}\n{out}")
-        outs.append(out)
-        ok = ok and rc == 0
-    text = "\n".join(outs)
-    last = (text.strip().splitlines() or [""])[-1][-200:]
-    if not ok and failures.is_limit(text):  # not the task's fault: try again when the limit lifts
-        taskq.mark(t["id"], "defer", not_before=taskq.reset_iso(text), detail="usage limit: " + last)
-        state = "queued"
-    else:
-        taskq.mark(t["id"], "done" if ok else "fail", detail=last)
-        state = "done" if ok else "error"
-    for k in t.get("jobkeys") or []:
-        JOBS[k] = state
-    RUNNING.pop(t["id"], None)
-    QWAKE.set()
+    try:
+        outs, ok = [], True
+        for st in t["steps"]:
+            try:
+                r = subprocess.run([*scripts.cmd(st[0]), *st[1:]], capture_output=True, text=True,
+                                   timeout=4 * 3600 if st[0] == "refresh_actions.py" else 3600, cwd=HERE)
+                rc, out = r.returncode, r.stdout + r.stderr
+            except subprocess.TimeoutExpired:
+                rc, out = 1, "timed out"
+            with open(os.path.join(LOG_DIR, "meeting-refresh.log"), "a") as log:
+                log.write(f"--- {dt.datetime.now():%F %T} [P{t['priority']}] {' '.join(st)}\n{out}")
+            outs.append(out)
+            ok = ok and rc == 0
+        text = "\n".join(outs)
+        last = (text.strip().splitlines() or [""])[-1][-200:]
+        if not ok and failures.is_limit(text):  # not the task's fault: try again when the limit lifts
+            taskq.mark(t["id"], "defer", not_before=taskq.reset_iso(text), detail="usage limit: " + last)
+            state = "queued"
+        else:
+            taskq.mark(t["id"], "done" if ok else "fail", detail=last)
+            state = "done" if ok else "error"
+        for k in t.get("jobkeys") or []:
+            JOBS[k] = state
+    finally:
+        RUNNING.pop(t["id"], None)
+        QWAKE.set()
 
 
 def queue_runner(every=5):
@@ -552,9 +597,9 @@ def start_actions_all():
     if queue_if_offline("job", ["actions_all", "all"], "refresh all actions"):
         JOBS["actions_all:all"] = "queued"
         return
-    log = open(os.path.join(LOG_DIR, "meeting-refresh.log"), "a")
-    subprocess.Popen([*scripts.cmd("refresh_actions.py")], stdout=log, stderr=log,
-                     start_new_session=True, cwd=HERE)
+    with open(os.path.join(LOG_DIR, "meeting-refresh.log"), "a") as log:
+        subprocess.Popen([*scripts.cmd("refresh_actions.py")], stdout=log, stderr=log,
+                         start_new_session=True, cwd=HERE)
     JOBS["actions_all:all"] = "running"
 
 
@@ -601,7 +646,7 @@ def start_chat_sync(name, summarize=False):
     k = "chat:" + name
     if JOBS.get(k) == "running":
         return
-    if queue_if_offline("chat", [name], f"chat · {name}"):
+    if queue_if_offline("chat", [name, bool(summarize)], f"chat · {name}"):
         JOBS[k] = "queued"
         return
     JOBS[k] = "running"
@@ -928,11 +973,15 @@ def start_prep(event_id, wait=False):
     PREP[event_id] = "running"
 
     def run():
-        r = subprocess.run([*scripts.cmd("prep.py"), "--event", event_id],
-                           capture_output=True, text=True, timeout=2400)
+        try:
+            r = subprocess.run([*scripts.cmd("prep.py"), "--event", event_id],
+                               capture_output=True, text=True, timeout=2400)
+            rc, out = r.returncode, r.stdout + r.stderr
+        except subprocess.TimeoutExpired:
+            rc, out = 1, "timed out"
         with open(os.path.join(LOG_DIR, "meeting-refresh.log"), "a") as log:
-            log.write(f"--- {dt.datetime.now():%F %T} prep {event_id}\n{r.stdout}{r.stderr}")
-        PREP[event_id] = "done" if r.returncode == 0 else "error"
+            log.write(f"--- {dt.datetime.now():%F %T} prep {event_id}\n{out}")
+        PREP[event_id] = "done" if rc == 0 else "error"
     if wait:
         return run()
     threading.Thread(target=run, daemon=True).start()
@@ -947,14 +996,20 @@ def start_refresh():
 
 def email_context(sub="email"):
     """Newest email/Drive context file per meeting (or, with sub="research" / "prep", web research / meeting prep)."""
-    out = {}
+    by_prefix = {}
     for p in sorted(glob.glob(os.path.join(ROOT, "Digests", sub, "[!_]*.json"))):
-        try:
-            with open(p, encoding="utf-8") as f:
-                d = json.load(f)
-            out[d.get("meeting_id")] = d
-        except (OSError, ValueError):
-            pass
+        base = os.path.basename(p)
+        prefix = base.rsplit("__", 1)[0] if "__" in base else base
+        by_prefix.setdefault(prefix, []).append(p)
+    out = {}
+    for paths_ in by_prefix.values():
+        for p in reversed(paths_):
+            try:
+                d = _cached_json(p)
+                out[d.get("meeting_id")] = d
+                break
+            except (OSError, ValueError):
+                continue
     return out
 
 
@@ -1360,10 +1415,6 @@ def hhmm(s):
     return s[11:16] if len(s) >= 16 else ""
 
 
-def _norm_title(t):
-    return re.sub(r"[^a-z0-9\u0600-\u06ff]+", " ", (t or "").lower()).strip()
-
-
 def clean_people(people):
     """Emails become names (marco.rossi@x -> Marco Rossi); duplicates (case/spacing) are dropped."""
     out, seen = [], set()
@@ -1673,7 +1724,14 @@ def cached_data():
             full["version"] = key  # the page compares this with /api/version
             light = _lighten(full)
             body = json.dumps(light, ensure_ascii=False).encode("utf-8")
-            DATA.update(key=key, full=full, light=body, gz=gzip.compress(body, 6), etag=f'"{key}"')
+            m_idx = {}
+            for x in full["meetings"]:
+                m_idx[x["id"]] = x
+                for a in x.get("aliases") or []:
+                    m_idx[a] = x
+            e_idx = {x["id"]: x for x in full["events"]}
+            DATA.update(key=key, full=full, light=body, gz=gzip.compress(body, 4), etag=f'"{key}"',
+                        m_idx=m_idx, e_idx=e_idx)
         return dict(DATA)
 
 
@@ -1684,13 +1742,13 @@ def api_data():
 
 def detail(item_id):
     """The heavy fields of one meeting (summary, each recording's summary) or calendar event (description)."""
-    full = cached_data()["full"]
-    m = next((x for x in full["meetings"] if x["id"] == item_id or item_id in (x.get("aliases") or [])), None)
+    cd = cached_data()
+    m = (cd.get("m_idx") or {}).get(item_id)
     if m:
         return {"id": m["id"], "summary_html": m.get("summary_html", ""),
                 "sources": {s["id"]: s.get("summary_html", "") for s in m.get("sources") or []},
                 "research": m.get("research"), "jira": m.get("jira")}
-    e = next((x for x in full["events"] if x["id"] == item_id), None)
+    e = (cd.get("e_idx") or {}).get(item_id)
     if e:
         return {"id": e["id"], "description": e.get("description", ""), "context": e.get("context"), "research": e.get("research")}
     return None
@@ -2068,8 +2126,17 @@ class H(BaseHTTPRequestHandler):
                 except (ValueError, RecursionError):
                     return self.send(400, '{"error":"Expected a JSON request."}', "application/json")
             else:
-                n = min(int(self.headers.get("Content-Length") or 0), 60000)
+                n = int(self.headers.get("Content-Length") or 0)
+                if not 0 <= n <= 60000:
+                    return self.send(413, '{"error":"Request body is too large."}', "application/json")
                 body = json.loads(self.rfile.read(n) or b"{}")
+            if path == "/api/failure-clear":
+                from meetings.core import failures
+                job, key = str(body.get("job") or "").strip(), str(body.get("key") or "").strip()
+                if not job or not key:
+                    return self.send(400, '{"error":"job and key required"}', "application/json")
+                failures.record(job, key)
+                return self.send(200, '{"ok":true}', "application/json")
             if path == "/api/shutdown":   # the installer / `meetings restart`: stop, so the new code can start
                 self.send(200, json.dumps({"ok": True}), "application/json")
                 threading.Timer(0.3, lambda: os._exit(0)).start()

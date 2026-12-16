@@ -7,7 +7,8 @@
 # Flags: --dry-run (print every action, change nothing) --from-here --no-open --port N
 # Environment: MEETINGS_REPO, MEETINGS_REF, MEETINGS_PORT, MEETINGS_HOME (app folder), MEETING_NOTES_DIR (notes),
 #   MEETINGS_NO_MODIFY_PATH=1 (do not add ~/.local/bin to your shell's startup file),
-#   MEETINGS_NO_GWSCLI=1 (do not install Google's Workspace CLI)
+#   MEETINGS_NO_GWSCLI=1 (do not install Google's Workspace CLI),
+#   MEETINGS_GWSCLI_CLIENT_FILE=/path/to/client_secret.json (pre-configure gwscli's OAuth client for your org)
 #
 # What it does: gets uv (https://docs.astral.sh/uv/) and a private Python 3.12 through it, and Google's Workspace CLI
 # (gwscli, from dl.google.com) when it is missing; puts the app into
@@ -96,10 +97,20 @@ main() {
     dry "curl -fsSL https://dl.google.com/workspace-cli/install.sh | GWSCLI_INSTALL_DIR=\"$HOME/.local/bin\" bash"
   elif curl -fsSL https://dl.google.com/workspace-cli/install.sh </dev/null | GWSCLI_INSTALL_DIR="$HOME/.local/bin" bash >/dev/null 2>&1 \
        && [ -x "$HOME/.local/bin/gwscli" ]; then
-    info "Google Workspace CLI: installed $HOME/.local/bin/gwscli (sign in with Google on the setup page)"
+    GWS="$HOME/.local/bin/gwscli"
+    info "Google Workspace CLI: installed $GWS (sign in with Google on the setup page)"
   else
     info "${Y}Google Workspace CLI could not be installed${N} (no problem: Google goes through Claude's connectors;"
     info "  to try again: curl -fsSL https://dl.google.com/workspace-cli/install.sh | bash)"
+  fi
+  if [ -n "$GWS" ] && [ -n "${MEETINGS_GWSCLI_CLIENT_FILE:-}" ] && [ -f "$MEETINGS_GWSCLI_CLIENT_FILE" ]; then
+    if [ "$DRY" = 1 ]; then
+      dry "$GWS auth setup --oauth_client_file=\"$MEETINGS_GWSCLI_CLIENT_FILE\""
+    elif "$GWS" auth setup --oauth_client_file="$MEETINGS_GWSCLI_CLIENT_FILE" </dev/null >/dev/null 2>&1; then
+      info "Google Workspace CLI: OAuth client configured from MEETINGS_GWSCLI_CLIENT_FILE"
+    else
+      info "${Y}Google Workspace CLI: could not apply MEETINGS_GWSCLI_CLIENT_FILE${N} (drop it on the setup page instead)"
+    fi
   fi
 
   # ---- 3. Python 3.12 ----

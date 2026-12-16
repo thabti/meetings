@@ -139,8 +139,22 @@ def replay(events):
     return tasks
 
 
+_LOAD_CACHE = {}   # path -> ((mtime_ns, size), tasks)
+
+
 def load(path=None):
-    return replay(_events(path))
+    p = path or LOG
+    try:
+        st = os.stat(p)
+        sig = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return {}
+    hit = _LOAD_CACHE.get(p)
+    if hit and hit[0] == sig:
+        return {k: dict(v) for k, v in hit[1].items()}
+    tasks = replay(_events(p))
+    _LOAD_CACHE[p] = (sig, tasks)
+    return {k: dict(v) for k, v in tasks.items()}
 
 
 # ---------- scheduling ----------
@@ -180,19 +194,39 @@ def enqueue(steps, priority=P2, reason="", label="", jobkeys=(), not_before=None
     if not_before is None and priority >= P2 and script(steps) in DEBOUNCE:  # ...else bursts are merged
         not_before = at + dt.timedelta(seconds=DEBOUNCE[script(steps)])
     nb = _iso(not_before) if isinstance(not_before, dt.datetime) else not_before
-    for t in load(path).values():
-        if t["key"] == key and t["state"] == "pending":
-            upd = {"op": "update", "id": t["id"], "ts": _iso(at), "priority": min(priority, t["priority"]),
-                   "jobkeys": list(jobkeys)}
-            if priority < t["priority"]:  # a more urgent ask: keep the earlier of the two start times
-                cur = _parse(t["not_before"])
-                upd["not_before"] = nb if (nb is None or cur is None or _parse(nb) < cur) else t["not_before"]
-            _append(upd, path)
-            return t["id"]
-    tid = uuid.uuid4().hex[:12]
-    _append({"op": "enqueue", "id": tid, "ts": _iso(at), "key": key, "steps": steps, "priority": priority,
-             "not_before": nb, "reason": reason, "label": label or key, "jobkeys": list(jobkeys)}, path)
-    return tid
+    p = path or LOG
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    with open(p, "a+", encoding="utf-8") as f:
+        compat.lock(f)
+        try:
+            f.seek(0)
+            evs = []
+            for line in f:
+                try:
+                    ev = json.loads(line)
+                    if isinstance(ev, dict) and ev.get("id") and ev.get("op"):
+                        evs.append(ev)
+                except ValueError:
+                    continue
+            for t in replay(evs).values():
+                if t["key"] == key and t["state"] == "pending":
+                    upd = {"op": "update", "id": t["id"], "ts": _iso(at), "priority": min(priority, t["priority"]),
+                           "jobkeys": list(jobkeys)}
+                    if priority <= t["priority"]:   # same or higher priority: keep the earlier start time
+                        cur, new_nb = _parse(t["not_before"]), _parse(nb)
+                        if cur is not None and (new_nb is None or new_nb < cur):
+                            upd["not_before"] = nb
+                    f.write(json.dumps(upd, ensure_ascii=False) + "\n")
+                    f.flush()
+                    return t["id"]
+            tid = uuid.uuid4().hex[:12]
+            rec = {"op": "enqueue", "id": tid, "ts": _iso(at), "key": key, "steps": steps, "priority": priority,
+                   "not_before": nb, "reason": reason, "label": label or key, "jobkeys": list(jobkeys)}
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            f.flush()
+            return tid
+        finally:
+            compat.unlock(f)
 
 
 def mark(tid, op, path=None, **info):
@@ -212,16 +246,24 @@ def last_finished(tasks, scr):
 def ready(tasks, at=None, online=True, idle_s=10 ** 9, budget=None, running=()):
     """Pending tasks that may start now, best first (the caller applies the concurrency limits)."""
     at, budget = at or now(), budget or {"day_left": True, "background_left": True}
+    last_done = {}
+    for t in tasks.values():
+        if t["state"] == "done":
+            ts = _parse(t["finished"])
+            if ts:
+                scr = script(t["steps"])
+                if scr not in last_done or ts > last_done[scr]:
+                    last_done[scr] = ts
     out = []
     for t in sorted((t for t in tasks.values() if t["state"] == "pending"), key=_order):
         nb = _parse(t["not_before"])
-        if nb and nb > at and t["priority"] > P0:
+        if nb and nb > at:
             continue
         scr = script(t["steps"])
         if NEEDS_NET and not online and scr not in NO_AI:
             continue
         if t["priority"] >= P2:
-            last = last_finished(tasks, scr)
+            last = last_done.get(scr)
             if scr in MIN_GAP and last and (at - last).total_seconds() < MIN_GAP[scr]:
                 continue
             if any(script(r["steps"]) == scr for r in running):
@@ -317,19 +359,24 @@ LIMIT_AT = re.compile(r"(?:until|try again at)\s+(\d{1,2}):(\d{2})\s*([AP]M)?", 
 
 
 def limit_reset(text, at=None):
-    """When a usage limit lifts, from messages like 'try again at 1:30 PM' / 'usage limit until 09:32'; else +1 h."""
+    """When a usage limit lifts, from messages like 'resets in 41h1m2s' / 'try again at 1:30 PM' / 'until 09:32'; else +1 h."""
+    from meetings.core import failures
     at = at or now()
+    after = failures.reset_after(text)
+    if after:
+        return at + after
     m = None
     for m in LIMIT_AT.finditer(text or ""):
         pass
     if m:
         h, mi, ap = int(m.group(1)), int(m.group(2)), (m.group(3) or "").upper()
-        if ap == "PM" and h < 12:
-            h += 12
-        if ap == "AM" and h == 12:
-            h = 0
-        t = at.replace(hour=h % 24, minute=mi, second=0, microsecond=0)
-        return t if t > at else t + dt.timedelta(days=1)
+        if 0 <= mi < 60:
+            if ap == "PM" and h < 12:
+                h += 12
+            if ap == "AM" and h == 12:
+                h = 0
+            t = at.replace(hour=h % 24, minute=mi, second=0, microsecond=0)
+            return t if t > at else t + dt.timedelta(days=1)
     return at + dt.timedelta(hours=1)
 
 

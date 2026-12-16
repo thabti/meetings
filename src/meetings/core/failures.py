@@ -173,7 +173,10 @@ def next_retry(s):
     """When a failing item may run again (None = gave up)."""
     if s["n"] > len(BACKOFF_H):
         return None
-    return dt.datetime.fromisoformat(s["ts"]) + dt.timedelta(hours=BACKOFF_H[s["n"] - 1])
+    try:
+        return dt.datetime.fromisoformat(s["ts"]) + dt.timedelta(hours=BACKOFF_H[s["n"] - 1])
+    except (ValueError, TypeError):
+        return None
 
 
 def should_try(job, key):

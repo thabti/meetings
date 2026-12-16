@@ -33,6 +33,7 @@
   --text: #f3f0e8; --text-2: #cfcabf; --muted: #9a9387; --accent: #e07f5f;
   --green: #4cc38a; --amber: #e0a43a; --red: #ef6b57;
   --ok-bg: #1d3326; --ok-fg: #9fd9b4; --err-bg: #3a1f1a; --err-fg: #f3b0a3; --warn-bg: #33291a; --warn-line: #5c4a24;
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 12px 32px -18px rgba(0,0,0,.6);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -108,7 +109,7 @@ input[aria-invalid=true] { border-color: var(--red); }
 .pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 550; padding: 1px 9px; border-radius: 20px; background: var(--soft-2); color: var(--text-2); white-space: nowrap; }
 .pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .pill.ok { background: var(--ok-bg); color: var(--ok-fg); } .pill.ok::before { background: var(--green); }
-.pill.warn { background: var(--warn-bg); color: var(--amber); } .pill.warn::before { background: var(--amber); }
+.pill.warn { background: var(--warn-bg); color: #8e5807; } .pill.warn::before { background: var(--amber); }
 .pill.bad { background: var(--err-bg); color: var(--err-fg); } .pill.bad::before { background: var(--red); }
 .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 
@@ -294,8 +295,8 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
         <ul class="bklist" id="bkList"><li class="small muted">Looking for backups…</li></ul>
         <form id="bkOther" class="bkother">
           <label class="small" for="bkPath">Another backup file (full path, ends in <code>.tar.gz</code>)</label>
-          <div class="row"><input type="text" id="bkPath" spellcheck="false" autocapitalize="off" placeholder="/path/to/meeting-notes-20261201-090000.tar.gz">
-            <button class="btn sm" type="submit">Restore</button></div>
+          <div class="row" style="align-items:center"><input type="text" id="bkPath" spellcheck="false" autocapitalize="off" placeholder="/path/to/meeting-notes-20261201-090000.tar.gz">
+            <button class="btn" type="submit">Restore</button></div>
         </form>
         <div class="msg" id="bkMsg" role="status" aria-live="polite"></div>
       </details>
@@ -307,7 +308,7 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
     <section data-step="you" aria-labelledby="h-you" hidden>
       <p class="kicker"></p>
       <h1 id="h-you" tabindex="-1">About you</h1>
-      <p class="lead">Two things so Meetings can find what's yours.</p>
+      <p class="lead">Tell Meetings who you are so it can find your action items.</p>
       <form id="youForm" novalidate>
         <div class="field">
           <label for="me">Your full name</label>
@@ -315,20 +316,22 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
           <input type="text" id="me" name="me" autocomplete="name" maxlength="120" aria-describedby="meHint meErr" required>
           <div class="ferr" id="meErr" aria-live="polite"></div>
         </div>
-        <div class="field">
-          <label for="dataDir">Notes folder</label>
-          <p class="hint" id="ddHint">Where notes and everything made from them are kept. A full path; <code>~</code> means your home folder.</p>
-          <input type="text" id="dataDir" name="data_dir" spellcheck="false" autocapitalize="off" maxlength="1024" aria-describedby="ddHint ddErr">
-          <div class="ferr" id="ddErr" aria-live="polite"></div>
-          <button type="button" class="link" id="ddReset" style="margin-top:4px">Use the default</button>
-        </div>
-        <div class="field">
-          <label for="backupDir">Backups folder</label>
-          <p class="hint" id="bdHint">A verified backup of everything is saved here every 3 hours when something changed. Pick a synced
-            folder (iCloud Drive, Dropbox, OneDrive, Google Drive) to keep copies off this computer.</p>
-          <input type="text" id="backupDir" name="backup_dir" spellcheck="false" autocapitalize="off" maxlength="1024" aria-describedby="bdHint bdErr">
-          <div class="ferr" id="bdErr" aria-live="polite"></div>
-        </div>
+        <details class="gmore" style="margin-top:16px"><summary style="cursor:pointer;font-weight:550">Storage &amp; backups <span class="muted" style="font-weight:400">(defaults work great)</span></summary>
+          <div class="field" style="margin-top:12px">
+            <label for="dataDir">Notes folder</label>
+            <p class="hint" id="ddHint">Where notes and everything made from them are kept. A full path; <code>~</code> means your home folder.</p>
+            <input type="text" id="dataDir" name="data_dir" spellcheck="false" autocapitalize="off" maxlength="1024" aria-describedby="ddHint ddErr">
+            <div class="ferr" id="ddErr" aria-live="polite"></div>
+            <button type="button" class="link" id="ddReset" style="margin-top:4px">Use the default</button>
+          </div>
+          <div class="field">
+            <label for="backupDir">Backups folder</label>
+            <p class="hint" id="bdHint">A verified backup of everything is saved here every 3 hours when something changed. Pick a synced
+              folder (iCloud Drive, Dropbox, OneDrive, Google Drive) to keep copies off this computer.</p>
+            <input type="text" id="backupDir" name="backup_dir" spellcheck="false" autocapitalize="off" maxlength="1024" aria-describedby="bdHint bdErr">
+            <div class="ferr" id="bdErr" aria-live="polite"></div>
+          </div>
+        </details>
         <div class="field">
           <span class="flabel" id="tzLbl">Time zone</span>
           <div class="ro" aria-labelledby="tzLbl" id="tz">…</div>
@@ -447,28 +450,18 @@ dl.sum dd { margin: 0; overflow-wrap: anywhere; }
               <div id="gwsCmds"></div>
             </li>
             <li data-gs="project">
-              <div class="gsh"><b>Create a Google Cloud project</b></div>
-              <p>Any name works, for example “Meetings”. If you already have one, select it and skip this.</p>
-              <div class="acts"><a class="btn sm" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">New project <span aria-hidden="true">↗</span></a></div>
-            </li>
-            <li data-gs="apis">
-              <div class="gsh"><b>Enable four APIs</b></div>
-              <p><span class="chip">Gmail</span> <span class="chip">Google Drive</span> <span class="chip">Google Calendar</span> <span class="chip">Google Chat</span></p>
-              <div class="acts"><a class="btn sm" href="https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,drive.googleapis.com,calendar-json.googleapis.com,chat.googleapis.com" target="_blank" rel="noopener noreferrer">Enable all four <span aria-hidden="true">↗</span></a></div>
-              <details class="small gmore"><summary>Or with the gcloud CLI</summary>
-                <div class="cmd"><pre>gcloud services enable gmail.googleapis.com drive.googleapis.com calendar-json.googleapis.com chat.googleapis.com</pre><button class="btn sm" type="button" data-copy>Copy</button></div></details>
-            </li>
-            <li data-gs="client">
-              <div class="gsh"><b>Create a Desktop OAuth client and download it</b></div>
-              <ol class="gsub">
-                <li>Consent screen: audience <b>External</b>, and add yourself as a <b>test user</b>.</li>
-                <li>Create an OAuth client ID with application type <b>Desktop app</b>.</li>
-                <li>Press <b>Download JSON</b> on the client you just made.</li>
-              </ol>
+              <div class="gsh"><b>Get a Google OAuth client JSON (one click)</b></div>
+              <p>Google’s personal-mode setup creates a project, enables the Workspace &amp; MCP APIs, and pre-selects a <b>Desktop app</b> client — just download the JSON file. (If your team shares an <b>Internal</b> org <span class="mono">client_secret_….json</span>, skip straight to dropping it below.)</p>
               <div class="acts">
-                <a class="btn sm" href="https://console.cloud.google.com/apis/credentials/consent" target="_blank" rel="noopener noreferrer">Consent screen <span aria-hidden="true">↗</span></a>
-                <a class="btn sm" href="https://console.cloud.google.com/apis/credentials/oauthclient" target="_blank" rel="noopener noreferrer">Create OAuth client <span aria-hidden="true">↗</span></a>
+                <a class="btn sm primary" href="https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&amp;clientType=desktop&amp;isAgent=true" target="_blank" rel="noopener noreferrer">One-click Google setup <span aria-hidden="true">↗</span></a>
               </div>
+              <details class="small gmore"><summary>Or set up a Google Cloud project manually (needed for a shared Internal org client)</summary>
+                <ol class="gsub" style="margin-top:8px">
+                  <li>Create/select a <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener noreferrer">Google Cloud project ↗</a> and <a href="https://console.cloud.google.com/flows/enableapi?apiid=gmail.googleapis.com,drive.googleapis.com,calendar-json.googleapis.com,chat.googleapis.com,gmailmcp.googleapis.com,drivemcp.googleapis.com,calendarmcp.googleapis.com,chatmcp.googleapis.com" target="_blank" rel="noopener noreferrer">enable the Workspace &amp; MCP APIs ↗</a>.</li>
+                  <li><a href="https://console.cloud.google.com/apis/credentials/consent" target="_blank" rel="noopener noreferrer">Consent screen ↗</a>: choose <b>Internal</b> (lets everyone in your Google Workspace org sign in with no verification), or <b>External</b> + add yourself as a test user.</li>
+                  <li><a href="https://console.cloud.google.com/apis/credentials/oauthclient" target="_blank" rel="noopener noreferrer">Create OAuth client ↗</a> of type <b>Desktop app</b> and press <b>Download JSON</b>.</li>
+                </ol>
+              </details>
             </li>
             <li data-gs="file">
               <div class="gsh"><b>Give the file to Meetings</b></div>
@@ -685,7 +678,7 @@ function show(i, focus = true) {
     k.textContent = `Step ${i + 1} of ${STEPS.length}` + ('optional' in k.dataset ? ' · optional' : ''); });
   renderProg();
   $('#back').hidden = step === 0;
-  $('#skip').hidden = STEPS[step].id !== 'google';
+  $('#skip').hidden = !['google', 'ai'].includes(STEPS[step].id);
   $('#next').textContent = step === 0 ? 'Get started' : step === STEPS.length - 1 ? 'Open dashboard' : 'Continue';
   if (history.replaceState) history.replaceState(null, '', '#' + STEPS[step].id);
   if (STEPS[step].id === 'sources') findNotesRequest();
@@ -818,9 +811,12 @@ function googleUI(g) {
   if (!g.checked_at && g.checking) { $('#gStatus').innerHTML = '<span class="muted">Checking Gmail, Drive, Calendar… (about 15 seconds)</span>'; }
   else if (g.ok === false) { $('#gStatus').textContent = 'Could not check: ' + (g.error || ''); }
   else {
-    const cOk = Object.values(cn.services || {}).filter(Boolean).length;
+    const svcs = cn.services || {};
+    const cOk = Object.values(svcs).filter(Boolean).length;
+    const chips = [['gmail', 'Gmail'], ['calendar', 'Calendar'], ['drive', 'Drive'], ['docs', 'Docs'], ['sheets', 'Sheets'], ['slides', 'Slides']]
+      .map(([k, l]) => `<span class="pill ${svcs[k] ? 'ok' : ''}" style="margin:3px 3px 0 0">${l} ${svcs[k] ? '✓' : '·'}</span>`).join('');
     const lines = [
-      `<div><b>Claude connectors:</b> ${cn.installed === false ? '<span class="pill warn">Claude Code not installed</span>' : cn.error ? `<span class="pill warn">${esc(cn.error)}</span>` : `<span class="pill ${cOk >= 3 ? 'ok' : cOk ? 'warn' : ''}">${cOk} of 6 connected</span>`}</div>`,
+      `<div><b>Claude connectors:</b> ${cn.installed === false ? '<span class="pill warn">Claude Code not installed</span>' : cn.error ? `<span class="pill warn">${esc(cn.error)}</span>` : `<span class="pill ${cOk >= 3 ? 'ok' : cOk ? 'warn' : ''}">${cOk} of 6 connected</span><div style="margin-top:4px">${chips}</div>`}</div>`,
       gw.installed ? `<div style="margin-top:4px"><b>Workspace CLI:</b> ${!gw.installed ? '<span class="pill warn">Not installed</span>' : gw.signed_in ? `<span class="pill ok">Signed in</span> ${esc(gw.name || gw.account || '')}` : '<span class="pill warn">Not signed in</span>'}</div>` : '',
       `<div class="muted" style="margin-top:4px">${g.checking ? 'Checking again…' : g.checked_at ? 'Checked ' + new Date(g.checked_at).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}) : ''}</div>`];
     $('#gStatus').innerHTML = lines.join('');
@@ -1205,7 +1201,10 @@ async function finish() {
   msg('#finishMsg', 'Finishing…', 'info');
   const r = await api('/api/setup/finish', {});
   b.disabled = false;
-  if (!r.ok) return msg('#finishMsg', errText(r.data), 'err');
+  if (!r.ok) {
+    if (r.data?.step === 'you') { show(1); msg('#youMsg', errText(r.data), 'err'); $('#me')?.focus(); return; }
+    return msg('#finishMsg', errText(r.data), 'err');
+  }
   location.href = r.data.url || '/';
 }
 

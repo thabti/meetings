@@ -21,8 +21,10 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   const p = url.pathname;
   if (p.startsWith('/att')) return;  // attachments and their previews (often loaded in the side panel's iframe): never the app shell
-  if ((req.mode === 'navigate' && req.destination === 'document') || p === '/') {  // the app: network first (fresh code), cached copy after 2.5 s or offline
-    e.respondWith(timeout(2500, fetch(req).then(r => put('/', r))).catch(() => caches.match('/').then(r => r || fetch(req))));
+  if ((req.mode === 'navigate' && req.destination === 'document') || p === '/') {  // the app: network first (fresh code); ?v= busts cache after upgrade
+    const ms = url.searchParams.has('v') ? 8000 : 4000;
+    const net = fetch(req, url.searchParams.has('v') ? {cache: 'reload'} : undefined).then(r => put('/', r));
+    e.respondWith(timeout(ms, net).catch(() => caches.match('/').then(r => r || fetch(req))));
   } else if (p.startsWith('/fonts/') || p.startsWith('/icons/') || p === '/favicon.svg' || p === '/logo.svg' || p === '/manifest.webmanifest') {
     e.respondWith(caches.match(req).then(hit => { const net = fetch(req).then(r => put(req, r)).catch(() => hit); return hit || net; }));
   } else if (p === '/api/detail' || p === '/api/transcript') {

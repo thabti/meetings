@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.13 (2026-12-16)
+
+- **Google Workspace CLI setup made easier:** Setup now links to Google's 1-click Personal Mode OAuth setup (creating
+  the project, Workspace & MCP APIs, and Desktop client in one step) and documents sharing an Internal org
+  `client_secret_*.json` (or passing `MEETINGS_GWSCLI_CLIENT_FILE` to `install.sh` / `install.ps1`).
+- **Sidebar & layout polish + version badge:** Shows the current app version (`v1.2.13`) in the sidebar footer; fixes
+  collapsed left/right rail overflow, Needs attention badge placement, clickable collapsed Update card, sticky
+  header/tab clipping, `<=820px` responsive sidebar, `.dinbox` mobile stacking, Quick View z-index collisions,
+  consistent `Geist` typography on Home, and WCAG AA contrast.
+- **Meeting, Home & Setup UX:** Keeps overdue and undated open decisions, dependencies, and actions visible on Home
+  (`Today` / `This week`); surfaces Open actions on the default meeting Notes tab and promotes **Follow up** to the
+  header; defaults upcoming events without Prep to Agenda; adds inline **Dismiss** for Needs attention items; gates
+  Setup completion on setting your name (`me`), collapses storage/backup paths, and shows per-service Google connector
+  chips.
+- **Performance, queue & upgrade reliability:** Adds `(mtime_ns, size)` parse caches for notes, transcripts, and newest
+  digest JSON (43× faster `all_notes()`, 35% faster `_build_data()`); fixes P0 rate-limit loops, manual Refresh P2
+  debounce, `limit_reset()` relative times, locked `updates.start()`, and Service Worker cache-busting after upgrades.
+
 ## 1.2.12 (2026-12-16)
 
 - **Jira & Confluence stays quiet when not configured:** without `"atlassian": {"cloud_id": ...}` in `config.json`,

@@ -91,12 +91,24 @@ function Install-Meetings {
             $env:GWSCLI_INSTALL_DIR = $GwsDir
             powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://dl.google.com/workspace-cli/install.ps1 | iex' *> $null
             if (Test-Path (Join-Path $GwsDir 'gwscli.exe')) {
-                Info "Google Workspace CLI: installed $GwsDir\gwscli.exe (sign in with Google on the setup page)"
+                $Gws = Join-Path $GwsDir 'gwscli.exe'
+                Info "Google Workspace CLI: installed $Gws (sign in with Google on the setup page)"
                 if (($env:Path -split ';') -notcontains $GwsDir) { $env:Path = "$($env:Path.TrimEnd(';'));$GwsDir" }
             } else { throw 'not installed' }
         } catch {
             Info "Google Workspace CLI could not be installed (no problem: Google goes through Claude's connectors;"
             Info '  to try again: irm https://dl.google.com/workspace-cli/install.ps1 | iex)'
+        }
+    }
+    if ($Gws -and $env:MEETINGS_GWSCLI_CLIENT_FILE -and (Test-Path $env:MEETINGS_GWSCLI_CLIENT_FILE)) {
+        $GwsExe = if ($Gws.Source) { $Gws.Source } else { $Gws }
+        if ($Dry) { DryNote "$GwsExe auth setup --oauth_client_file=$($env:MEETINGS_GWSCLI_CLIENT_FILE)" }
+        else {
+            try {
+                & $GwsExe auth setup "--oauth_client_file=$($env:MEETINGS_GWSCLI_CLIENT_FILE)" *> $null
+                if ($LASTEXITCODE -eq 0) { Info 'Google Workspace CLI: OAuth client configured from MEETINGS_GWSCLI_CLIENT_FILE' }
+                else { throw 'setup failed' }
+            } catch { Info 'Google Workspace CLI: could not apply MEETINGS_GWSCLI_CLIENT_FILE (drop it on the setup page instead)' }
         }
     }
 

@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import urllib.request
+import uuid
 
 from meetings.core import paths
 
@@ -143,28 +144,32 @@ def command(tag):
 
 def start():
     """Start the upgrade to the newest release. {'ok': True, 'target': tag} or {'ok': False, 'error': ...}."""
-    if running():
-        return {"ok": True, "target": _run["target"], "already": True}
-    if not enabled():
-        return {"ok": False, "error": "This copy wasn't installed from GitHub: update it with git pull, or run the installer."}
+    with _lock:
+        if running():
+            return {"ok": True, "target": _run["target"], "already": True}
+        if not enabled():
+            return {"ok": False, "error": "This copy wasn't installed from GitHub: update it with git pull, or run the installer."}
     rel, err = check(force=True)
     if not rel:
         return {"ok": False, "error": f"Couldn't check for a new version: {err or 'no release found'}"}
     if not newer(rel["version"], paths.app_version()):
         return {"ok": False, "error": f"Already up to date ({paths.app_version()})."}
     cmd, env, kw = command(rel["tag"])
-    log = os.path.join(paths.cache("upgrade"), f"{time.strftime('%Y%m%dT%H%M%S')}-{rel['tag']}.log")
-    try:
-        f = open(log, "x", encoding="utf-8")
-    except FileExistsError:
-        return {"ok": True, "target": _run["target"], "already": True}
-    with f:
-        f.write(f"Upgrading {paths.app_version()} -> {rel['version']}\n$ {' '.join(cmd)}\n")
-        f.flush()
+    with _lock:
+        if running():
+            return {"ok": True, "target": _run["target"], "already": True}
+        log = os.path.join(paths.cache("upgrade"), f"{time.strftime('%Y%m%dT%H%M%S')}-{uuid.uuid4().hex[:6]}-{rel['tag']}.log")
         try:
-            proc = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT,
-                                    cwd=paths.cache("upgrade"), **kw)
-        except OSError as ex:
-            return {"ok": False, "error": f"Couldn't start the upgrade: {ex}"}
-    _run.update(proc=proc, log=log, started=time.time(), target=rel["version"])
-    return {"ok": True, "target": rel["version"]}
+            f = open(log, "x", encoding="utf-8")
+        except FileExistsError:
+            return {"ok": True, "target": _run["target"], "already": True}
+        with f:
+            f.write(f"Upgrading {paths.app_version()} -> {rel['version']}\n$ {' '.join(cmd)}\n")
+            f.flush()
+            try:
+                proc = subprocess.Popen(cmd, env=env, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT,
+                                        cwd=paths.cache("upgrade"), **kw)
+            except OSError as ex:
+                return {"ok": False, "error": f"Couldn't start the upgrade: {ex}"}
+        _run.update(proc=proc, log=log, started=time.time(), target=rel["version"])
+        return {"ok": True, "target": rel["version"]}

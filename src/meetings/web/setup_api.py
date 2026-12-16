@@ -633,10 +633,12 @@ def test_ai(body):
 
 
 def finish(_body=None):
+    cfg = read_config()[0] or {}
+    if not str(cfg.get("me") or "").strip():
+        return 400, {"ok": False, "error": "Enter your name on step 2 before finishing setup.", "step": "you"}
     code, res = save_config_raw({"setup_done": True})
     if code != 200:
         return code, res
-    cfg = read_config()[0] or {}
     port = os.environ.get("MEETING_DASH_PORT") or cfg.get("port") or 8765
     return 200, {"ok": True, "url": "/", "dashboard": f"http://localhost:{port}/"}
 
