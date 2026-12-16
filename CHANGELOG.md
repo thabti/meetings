@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.11 (2026-12-16)
+
+- **Reset (Settings → Backup → Danger zone, or `meetings reset`):** delete all meeting data and start empty: notes,
+  summaries, actions, projects, AI results, chat, attachments and the work queue. It shows what will go, asks you to
+  type DELETE, and always makes a fresh verified backup first (nothing is deleted if that fails), so Restore brings
+  everything back. Settings, API keys, backups and logs are kept. Refused while jobs are running.
+- **Google Drive / Calendar through Claude, more reliable:** claude.ai connectors connect in the background, so a
+  run could start before Drive was ready ("no tool for it has been surfaced in this session"). Runs now wait for the
+  connectors to start, keep Claude Code's tool search on, retry once when a tool is still missing, and say plainly
+  what happened instead of showing Claude's cut-off reply. Portfolio sync and transcript reads use the same path.
+- **Google Workspace CLI installed for you:** the installers fetch Google's `gwscli` from dl.google.com when it is
+  missing (Drive, Calendar and Gmail straight from Google, no AI needed); sign in on the setup page. Skip it with
+  `MEETINGS_NO_GWSCLI=1`; if the download fails the install carries on and Claude's connectors are used.
+
 ## 1.2.10 (2026-12-16)
 
 - **"meetings: command not found" after installing:** on macOS and Linux the installer now adds `~/.local/bin` to

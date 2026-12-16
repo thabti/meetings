@@ -11,6 +11,8 @@
                                by default; --keep-all: only stop the jobs; --dry-run: only show what would happen)
     meetings restore [FILE]    bring back notes and settings from a backup (lists the ones it finds; adds only what
                                is missing here, never overwrites)
+    meetings reset             delete all meeting data and start empty (backs up first; asks you to type DELETE;
+                               keeps settings, API keys, backups and logs)
     meetings version           the installed version and where it came from
 
 Installed as ~/.local/bin/meetings (macOS/Linux) or %LOCALAPPDATA%\\Meetings\\bin\\meetings.cmd (Windows), which run
@@ -242,6 +244,9 @@ def main(argv=None):
         return upgrade(dry)
     elif cmd == "restore":
         return restore(argv)
+    elif cmd == "reset":
+        from meetings.store import reset
+        return reset.main(argv)
     elif cmd == "uninstall":
         from meetings.system import uninstaller
         flags = ["--dry-run"] if dry else []

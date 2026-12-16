@@ -9,7 +9,8 @@ for features and setup, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how
 - **Never delete or overwrite data or files.** The notes folder (`paths.NOTES`, default `~/Documents/Meetings`) is
   append-only: every result is a NEW file (`jobs.write_new_json` / `jobs.write_new_file`, O_EXCL, `_2` suffix on a
   clash) and readers take the newest. State changes are appended to `Digests/state/*.jsonl`. No `rm`, no `os.remove`,
-  no `>` onto files, no `mv` onto a file. (The guided uninstaller is the one exception, and only on request.)
+  no `>` onto files, no `mv` onto a file. (The exceptions, only on request: the guided uninstaller, and Reset in Settings → Backup → Danger zone /
+  `meetings reset` (`meetings.store.reset`), which backs up first and needs the typed word DELETE.)
 - **Cross-platform.** Paths come from `meetings.core.paths` (APP_HOME, NOTES, CACHE, LOGS, CONFIG, ROOT, `which()`),
   never `~/Library` or `/opt/homebrew`; locks, process trees, opening files/apps and notifications go through
   `meetings.core.compat`. macOS-only features (Anarlog, Quick Look) must degrade quietly elsewhere.

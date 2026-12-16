@@ -6,9 +6,11 @@
 #
 # Flags: --dry-run (print every action, change nothing) --from-here --no-open --port N
 # Environment: MEETINGS_REPO, MEETINGS_REF, MEETINGS_PORT, MEETINGS_HOME (app folder), MEETING_NOTES_DIR (notes),
-#   MEETINGS_NO_MODIFY_PATH=1 (do not add ~/.local/bin to your shell's startup file)
+#   MEETINGS_NO_MODIFY_PATH=1 (do not add ~/.local/bin to your shell's startup file),
+#   MEETINGS_NO_GWSCLI=1 (do not install Google's Workspace CLI)
 #
-# What it does: gets uv (https://docs.astral.sh/uv/) and a private Python 3.12 through it; puts the app into
+# What it does: gets uv (https://docs.astral.sh/uv/) and a private Python 3.12 through it, and Google's Workspace CLI
+# (gwscli, from dl.google.com) when it is missing; puts the app into
 # APP_HOME/versions/<ref>-<time> and points APP_HOME/app at it (older versions stay); creates the notes folders;
 # registers the background jobs for your user (src/meetings/system/service.py: LaunchAgents / systemd --user, no admin rights); adds the
 # `meetings` command to ~/.local/bin (and that folder to PATH in your shell's startup file); waits for the dashboard and opens its setup page.
@@ -30,7 +32,7 @@ main() {
       --no-open) OPEN=0 ;;
       --port) [ $# -ge 2 ] || die "--port needs a number"; MEETINGS_PORT="$2"; PORT_SET=1; shift ;;
       --port=*) MEETINGS_PORT="${1#--port=}"; PORT_SET=1 ;;
-      -h|--help) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
+      -h|--help) sed -n '2,17p' "$0" 2>/dev/null || true; exit 0 ;;
       *) die "unknown option: $1 (try --help)" ;;
     esac
     shift
@@ -63,7 +65,7 @@ main() {
   fi
 
   # ---- 2. uv ----
-  step "2/8 uv (Python manager)"
+  step "2/8 Tools (uv, Google Workspace CLI)"
   UV=$(command -v uv 2>/dev/null || true)
   [ -n "$UV" ] || { [ -x "$HOME/.local/bin/uv" ] && UV="$HOME/.local/bin/uv"; } || true
   if [ -n "$UV" ]; then
@@ -78,6 +80,26 @@ main() {
       UV="$HOME/.local/bin/uv"
       [ -x "$UV" ] || die "uv was not installed (see the messages above)"
     fi
+  fi
+
+  # Google Workspace CLI (gwscli): Drive, Calendar and Gmail read straight from Google, no AI needed. Google's own
+  # installer from dl.google.com (we don't ship Google's binary); kept if present; a failure never stops this install
+  GWS=$(command -v gwscli 2>/dev/null || true)
+  [ -n "$GWS" ] || { [ -x "$HOME/.local/bin/gwscli" ] && GWS="$HOME/.local/bin/gwscli"; } || true
+  if [ -n "$GWS" ]; then
+    info "Google Workspace CLI: $GWS"
+  elif [ -n "${MEETINGS_NO_GWSCLI:-}" ]; then
+    info "Google Workspace CLI: skipped (MEETINGS_NO_GWSCLI); Google goes through Claude's connectors"
+  elif ! command -v bash >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+    info "${Y}Google Workspace CLI not installed (needs bash and curl).${N} Google goes through Claude's connectors."
+  elif [ "$DRY" = 1 ]; then
+    dry "curl -fsSL https://dl.google.com/workspace-cli/install.sh | GWSCLI_INSTALL_DIR=\"$HOME/.local/bin\" bash"
+  elif curl -fsSL https://dl.google.com/workspace-cli/install.sh </dev/null | GWSCLI_INSTALL_DIR="$HOME/.local/bin" bash >/dev/null 2>&1 \
+       && [ -x "$HOME/.local/bin/gwscli" ]; then
+    info "Google Workspace CLI: installed $HOME/.local/bin/gwscli (sign in with Google on the setup page)"
+  else
+    info "${Y}Google Workspace CLI could not be installed${N} (no problem: Google goes through Claude's connectors;"
+    info "  to try again: curl -fsSL https://dl.google.com/workspace-cli/install.sh | bash)"
   fi
 
   # ---- 3. Python 3.12 ----

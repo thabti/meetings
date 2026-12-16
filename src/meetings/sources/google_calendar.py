@@ -138,6 +138,10 @@ the exact reason in error."""
     data, _ = jobs.claude_json(prompt, SCHEMA, tools=[TOOL], model=os.environ.get("CALENDAR_MODEL", "haiku"),
                                timeout=600, route_google=False)
     if data.get("error") and not data.get("events"):
+        if jobs.tool_missing(data["error"]):   # still missing after jobs.claude_json's startup wait and retry
+            raise RuntimeError("Claude's Google Calendar connector didn't load in time (claude.ai connectors connect in "
+                               "the background). It is tried again on the next run. If this keeps happening, check that "
+                               "Google Calendar is connected at claude.ai → Settings → Connectors.")
         raise RuntimeError(f"Claude could not read Google Calendar: {data['error'][:300]}")
     return data.get("events") or []
 

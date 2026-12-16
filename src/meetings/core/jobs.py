@@ -85,7 +85,7 @@ def work_dir(cwd=None):
     return compat.TMP
 
 
-def run_cli(cmd, input_text=None, timeout=900, cwd=None, capture=True):
+def run_cli(cmd, input_text=None, timeout=900, cwd=None, capture=True, env=None):
     """subprocess.run, but a timeout (or the job being stopped) ends the child AND its children (claude starts MCP
     helpers that would keep running, and spending). capture=False lets the child write to our stdout/stderr
     (e.g. a log). Returns a CompletedProcess."""
@@ -95,7 +95,7 @@ def run_cli(cmd, input_text=None, timeout=900, cwd=None, capture=True):
     pipe = subprocess.PIPE if capture else None
     # bytes, not text mode: on Windows a text pipe turns every \n of the prompt into \r\n on the way in
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE if input_text is not None else subprocess.DEVNULL,
-                         stdout=pipe, stderr=pipe, cwd=cwd, **compat.session_kwargs())
+                         stdout=pipe, stderr=pipe, cwd=cwd, env=env, **compat.session_kwargs())
     _CHILDREN.add(p.pid)
     text = lambda b: None if b is None else b.decode("utf-8", "replace").replace("\r\n", "\n")  # noqa: E731
     try:
@@ -133,15 +133,47 @@ def parse_json(text):
     raise ValueError("no JSON object in the reply")
 
 
+# Claude's reply when an MCP tool it was given never reached it: claude.ai connectors connect in the background, and a
+# headless run can start before one is ready ("no tool for it has been surfaced in this session", "is not available")
+TOOL_MISSING = re.compile(r"\b(tool|connector)s?\b[^.]{0,120}?\b(not (been )?(available|surfaced|loaded|connected|enabled|found|present)"
+                          r"|unavailable|isn.t available|wasn.t available|has(n.t| not) been surfaced)|\bsurfaced in this session", re.I)
+
+
+RETRY_WAIT = 8
+MCP_STARTUP_WAIT_MS = "30000"   # Claude Code 2.x connects claude.ai & --mcp-config servers async; wait before turn 1
+
+
+def mcp_env():
+    """Environment for headless Claude runs that need MCP tools: wait for connectors to finish starting before turn 1."""
+    wait = os.environ.get("CLAUDE_CODE_MCP_STARTUP_WAIT_MS") or MCP_STARTUP_WAIT_MS
+    return {**os.environ, "CLAUDE_CODE_MCP_STARTUP_WAIT_MS": wait}
+
+
+def tool_missing(text):
+    """True when a run's error says a tool it needed wasn't there (a connector that hadn't connected yet)."""
+    return bool(TOOL_MISSING.search(str(text or "")))
+
+
 def claude_json(prompt, schema, tools=(), builtin="", model=None, timeout=900, cwd=None, session_id=None,
-                strict_mcp=False, route_google=True):
+                strict_mcp=False, route_google=True, _retry=True):
     """Run Claude headlessly with a JSON schema. tools = MCP tools it may use (everything else is off),
     builtin = Claude Code tools to enable ("" = none). session_id keeps the run's files (e.g. downloads);
     otherwise nothing is saved. Returns (data, cli_output); raises RuntimeError with a readable reason.
     Google connector tools (mcp__claude_ai_Gmail__… etc.) are routed by workspace.route(): the read-only gwscli tools
     (mcp__gws__…) first, the connector as fallback, per config.json "google_source"."""
     from meetings.google import workspace  # here, not at import time: most callers never touch Google
+    asked = (prompt, tuple(tools or ()), builtin)   # the retry below starts again from these
     tools, gws, note = workspace.route(tools) if route_google and not strict_mcp else (list(tools or ()), [], "")
+    needs_mcp = bool(gws or any(str(t).startswith("mcp__") for t in tools))
+    if needs_mcp:
+        # Claude Code defers MCP tools behind ToolSearch; --tools "" strips ToolSearch and forces every connected
+        # server's schemas upfront (or leaves deferred tools unreachable). --allowedTools still blocks unlisted tools.
+        parts = [x.strip() for x in str(builtin or "").split(",") if x.strip()]
+        if "ToolSearch" not in parts:
+            parts.append("ToolSearch")
+        builtin = ",".join(parts)
+        if "ToolSearch" not in tools:
+            tools = ["ToolSearch", *tools]
     cmd = [CLAUDE, "-p", "--output-format", "json", "--json-schema", json.dumps(schema), "--tools", builtin]
     if gws:
         cmd += ["--mcp-config", workspace.mcp_config(gws)]
@@ -154,7 +186,7 @@ def claude_json(prompt, schema, tools=(), builtin="", model=None, timeout=900, c
     if model:
         cmd += ["--model", model]
     with usage.measure("llm", "claude", model=model or "", in_chars=len(prompt)) as event:
-        r = run_cli(cmd, prompt, timeout=timeout, cwd=cwd)
+        r = run_cli(cmd, prompt, timeout=timeout, cwd=cwd, env=mcp_env() if needs_mcp else None)
         if r.returncode != 0:
             usage.claude_stats(r.stdout)
             raise RuntimeError(failures.claude_error(r))
@@ -172,7 +204,13 @@ def claude_json(prompt, schema, tools=(), builtin="", model=None, timeout=900, c
         if not isinstance(data, dict):
             raise RuntimeError("structured output is not an object")
         event["data"] = data
-        return data, out
+    # a connector tool that hadn't connected yet: once more, a few seconds later (the second run usually has it)
+    if _retry and not session_id and needs_mcp and tool_missing(data.get("error")):
+        import time
+        time.sleep(RETRY_WAIT)
+        return claude_json(asked[0], schema, tools=asked[1], builtin=asked[2], model=model, timeout=timeout, cwd=cwd,
+                           strict_mcp=strict_mcp, route_google=route_google, _retry=False)
+    return data, out
 
 
 # ---------- append-only digest files ----------

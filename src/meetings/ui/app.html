@@ -48,6 +48,9 @@ a { color: inherit; }
 .bklist { border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; background: var(--surface); }
 .bkrow { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-top: 1px solid var(--line-2); font-size: 13px; } .bkrow:first-child { border-top: 0; }
 .bkrow .bd { font-weight: 550; min-width: 110px; } .bkrow .muted { flex: 1; }
+.nuke { border: 1px solid color-mix(in srgb, var(--red) 45%, transparent); border-radius: 10px; padding: 12px 14px; margin-top: 8px; }
+.nuke ul { margin: 6px 0 8px 18px; padding: 0; font-size: 13px; } .nuke input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; width: 120px; background: transparent; color: inherit; }
+.btnred { background: var(--red); color: #fff; border: 0; border-radius: 8px; padding: 6px 12px; font: inherit; font-weight: 600; cursor: pointer; } .btnred:disabled { opacity: .45; cursor: default; }
 .bkmsg { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #edf6ef; color: #23633f; font-size: 13px; } .bkmsg.err { background: #fdecea; color: #9a2f1d; }
 .mcpcfg { padding: 14px 0; border-bottom: 1px solid var(--line-2); } .mcpcfg .seg { flex-wrap: wrap; }
 .mcppre { position: relative; margin-top: 10px; }
@@ -4663,6 +4666,23 @@ function backupSection() {
     ${list ? `<div class="bklist">${list}</div><p class="muted small" style="margin:8px 0 0">Restore only adds what is missing here (files and log lines). It never overwrites or deletes anything here.</p>` : ''}
   </section>`;
 }
+/* Danger zone (meetings.store.reset): back up, then delete all meeting data; settings, keys and backups stay */
+let NUKE = null;   // null | {inv} preview | {busy} | {res}
+function nukeSection() {
+  const intro = `<p class="muted small" style="margin:0">Deletes every note, summary, action, project, AI result and chat in your notes folder, and starts empty. A verified backup is made first (Restore above brings it back). Settings, API keys, backups and logs are kept.</p>`;
+  let body = `<button class="btnred" data-nuke style="margin-top:8px">Delete all meeting data…</button>`;
+  if (NUKE?.res) body = `<div class="bkmsg ${NUKE.res.ok ? '' : 'err'}">${esc(NUKE.res.ok ? `Done: all meeting data deleted. Backup: ${NUKE.res.backup || '?'}` : NUKE.res.error || 'Reset failed.')}</div>`;
+  else if (NUKE?.inv) {
+    const inv = NUKE.inv, parts = inv.parts || [];
+    body = `<div class="nuke"><b>This deletes ${esc(inv.notes)} notes and ${esc(inv.files)} files (${kb(inv.bytes || 0)}).</b>
+      <ul>${parts.map(r => `<li>${esc(r.label)}: ${esc(r.files)} files, ${kb(r.bytes)}</li>`).join('') || '<li>Nothing to delete.</li>'}</ul>
+      <label class="small">Type <b>${esc(inv.word)}</b> to confirm: <input id="nukein" autocomplete="off" spellcheck="false" value="${esc(NUKE.w || '')}"></label>
+      <div style="margin-top:10px;display:flex;gap:8px"><button class="btnred" data-nukego ${NUKE.busy || (NUKE.w || '').trim() !== inv.word ? 'disabled' : ''}>${NUKE.busy ? 'Backing up and deleting…' : 'Delete everything'}</button>
+      <button class="btn2" data-nukeno ${NUKE.busy ? 'disabled' : ''}>Cancel</button></div></div>`;
+  }
+  return `<section class="setsec"><p class="label" style="color:var(--red)">Danger zone</p>${intro}${body}</section>`;
+}
+document.addEventListener('input', e => { if (e.target.id !== 'nukein' || !NUKE?.inv) return; NUKE.w = e.target.value; const b = document.querySelector('[data-nukego]'); if (b) b.disabled = NUKE.busy || e.target.value.trim() !== NUKE.inv.word; });
 const usageCache = {}, usagePending = new Set(), usageFailed = new Set();
 let usageDays = 30;
 async function loadUsage(n) {
@@ -4817,7 +4837,7 @@ function viewSettings() {
   const gl = googleIssues(GST).reduce((a, x) => x.lvl === 'down' ? 'down' : x.lvl === 'warn' && a !== 'down' ? 'warn' : a, '');
   const tabs = [['general', 'General'], ['setup', 'Setup & AI'], ['queue', 'Queue'], ['usage', 'Usage'], ['google', 'Google', gl], ['backup', 'Backup'], ['mcp', 'AI apps (MCP)']];
   const tab = tabs.some(t => t[0] === S.stab) ? S.stab : 'general';
-  const pane = tab === 'queue' ? `<div id="queuePane">${queueTab()}</div>` : tab === 'usage' ? `<div id="usagePane">${usageSection()}</div>` : tab === 'google' ? googleSection(row) : tab === 'backup' ? backupSection() : tab === 'mcp' ? mcpSection(row) : tab === 'setup' ? `${setupSection()}
+  const pane = tab === 'queue' ? `<div id="queuePane">${queueTab()}</div>` : tab === 'usage' ? `<div id="usagePane">${usageSection()}</div>` : tab === 'google' ? googleSection(row) : tab === 'backup' ? backupSection() + nukeSection() : tab === 'mcp' ? mcpSection(row) : tab === 'setup' ? `${setupSection()}
     <section class="setsec"><p class="label">Other</p>
       ${row('Advanced settings', `Projects, hidden meetings and the rest live in <code>config.json</code> (${esc(D.mcp?.config || 'in the app folder')}), then Refresh.`, '')}
       ${row('You', 'Actions owned by this name count as yours.', `<b>${esc(ME || 'not set')}</b>`)}
@@ -5220,7 +5240,7 @@ document.addEventListener('click', e => {
     $('#usagePane').innerHTML = usageSection();
     return;
   }
-  const el = t.closest('[data-pg],[data-mnav],[data-mlast],[data-mday],[data-mjump],[data-carryall],[data-job],[data-ctx],[data-ctxall],[data-erow],[data-copy],[data-aicopy],[data-netok],[data-asrc],[data-asort],[data-pin],[data-pinlim],[data-srf],[data-mcpc],[data-mcpcheck],[data-cpre],[data-cptxt],[data-myedit],[data-mytopic],[data-cslink],[data-rfhide],[data-csadd],[data-csun],[data-cssync],[data-csact],[data-mytopicren],[data-myhide],[data-mysub],[data-mynest],#addgo,[data-prep],[data-src],[data-tab],[data-open],[data-day],[data-shift],[data-panel],[data-mine],[data-group],[data-alldone],[data-proj],[data-projjob],[data-pstatus],[data-pall],[data-askgo],[data-asknew],[data-askpast],[data-anntag],[data-sfrom],[data-skind],[data-annedit],[data-annhide],[data-tx],[data-txhide],[data-srcx],[data-pset],[data-prefresh],[data-suggest],[data-retry],[data-askside],[data-citeto],[data-copyans],[data-pcmenu],[data-cp],[data-cpmenu],[data-homeall],[data-pcolor],[data-pcset],[data-pcunpin],[data-mtab],[data-stab],[data-glogin],[data-glogincancel],[data-gcheck],[data-ptab],[data-etab],[data-qlall],[data-tlgo],[data-tlspan],[data-tlday],[data-tlkind],[data-actall],[data-lt],[data-gotoday],[data-hopen],[data-backup],[data-restore],[data-rename],[data-sidetg],[data-pv],[data-owner],[data-pref],[data-navset],[data-askperm],[data-prio],[data-openprep],[data-period],[data-hv],[data-dec],[data-dsel],[data-dfilter],[data-durg],[data-dform],[data-dsave],[data-dopt],[data-findec],[data-dep],[data-depsel],[data-depf],[data-depset],[data-person],[data-pdone],mark[data-ann],#show-done');
+  const el = t.closest('[data-nuke],[data-nukego],[data-nukeno],[data-pg],[data-mnav],[data-mlast],[data-mday],[data-mjump],[data-carryall],[data-job],[data-ctx],[data-ctxall],[data-erow],[data-copy],[data-aicopy],[data-netok],[data-asrc],[data-asort],[data-pin],[data-pinlim],[data-srf],[data-mcpc],[data-mcpcheck],[data-cpre],[data-cptxt],[data-myedit],[data-mytopic],[data-cslink],[data-rfhide],[data-csadd],[data-csun],[data-cssync],[data-csact],[data-mytopicren],[data-myhide],[data-mysub],[data-mynest],#addgo,[data-prep],[data-src],[data-tab],[data-open],[data-day],[data-shift],[data-panel],[data-mine],[data-group],[data-alldone],[data-proj],[data-projjob],[data-pstatus],[data-pall],[data-askgo],[data-asknew],[data-askpast],[data-anntag],[data-sfrom],[data-skind],[data-annedit],[data-annhide],[data-tx],[data-txhide],[data-srcx],[data-pset],[data-prefresh],[data-suggest],[data-retry],[data-askside],[data-citeto],[data-copyans],[data-pcmenu],[data-cp],[data-cpmenu],[data-homeall],[data-pcolor],[data-pcset],[data-pcunpin],[data-mtab],[data-stab],[data-glogin],[data-glogincancel],[data-gcheck],[data-ptab],[data-etab],[data-qlall],[data-tlgo],[data-tlspan],[data-tlday],[data-tlkind],[data-actall],[data-lt],[data-gotoday],[data-hopen],[data-backup],[data-restore],[data-rename],[data-sidetg],[data-pv],[data-owner],[data-pref],[data-navset],[data-askperm],[data-prio],[data-openprep],[data-period],[data-hv],[data-dec],[data-dsel],[data-dfilter],[data-durg],[data-dform],[data-dsave],[data-dopt],[data-findec],[data-dep],[data-depsel],[data-depf],[data-depset],[data-person],[data-pdone],mark[data-ann],#show-done');
   if (!el) return;
   if (el.dataset.period || el.dataset.hv || el.dataset.dsel || el.dataset.depsel || el.dataset.dfilter || el.dataset.depf) S.homeLink = null;
   if (el.dataset.dec || el.dataset.dep) S.homeLink = el.dataset.dec || el.dataset.dep;
@@ -5303,6 +5323,11 @@ document.addEventListener('click', e => {
   if (el.dataset.pv) { setPref('pview2', el.dataset.pv); if (el.dataset.pv === 'board' && S.pstatus === 'backlog') S.pstatus = 'all'; return render(); }
   if (el.hasAttribute('data-sidetg')) return setSide(!sideC());
   if (el.dataset.rename) { e.preventDefault(); return openRename(el.dataset.rename, el); }
+  if (el.hasAttribute('data-nuke')) { fetch('/api/reset', {cache: 'no-store'}).then(r => r.json()).then(inv => { NUKE = {inv}; render(); document.getElementById('nukein')?.focus(); }); return; }
+  if (el.hasAttribute('data-nukeno')) { NUKE = null; return render(); }
+  if (el.hasAttribute('data-nukego')) { const w = (document.getElementById('nukein')?.value || '').trim(); if (!NUKE?.inv || w !== NUKE.inv.word) return;
+    NUKE.busy = true; render(); post('/api/reset', {confirm: w}).then(r => r.json()).catch(() => ({ok: false, error: 'The dashboard did not answer.'}))
+      .then(res => { NUKE = {res}; load(); loadBackups(); }); return; }
   if (el.hasAttribute('data-backup')) { BK.running = true; render(); post('/api/backup', {}).then(() => loadBackups()); return; }
   if (el.dataset.restore) { if (!confirm(`Restore missing data from ${el.dataset.restore}?\n\nOnly files and log lines missing on this Mac are added. Nothing is overwritten or deleted.`)) return;
     el.disabled = true; el.textContent = 'Restoring…'; post('/api/restore', {file: el.dataset.restore}).then(r => r.json()).then(r => { S.restoreRep = r; load(); loadBackups(); }); return; }

@@ -392,6 +392,7 @@ def refresh_sync(tasks):
 
 # ---------- the queue runner (taskq.py): every background and on-demand job goes through here ----------
 RUNNING = {}       # task id -> task, started by this server
+RESET = {"busy": False}  # Settings -> Danger zone: the queue starts nothing while the data is being deleted
 QWAKE = threading.Event()
 ACTIVE = {"t": 0.0}  # last time you used the dashboard (POST /api/active): background work waits 10 min after it
 
@@ -438,6 +439,9 @@ def queue_runner(every=5):
             if time.time() - last_periodic > 600:
                 taskq.ensure_periodic()
                 last_periodic = time.time()
+            if RESET["busy"]:   # deleting the data folders: start nothing until the reset is done
+                QWAKE.wait(every); QWAKE.clear()
+                continue
             tasks = taskq.load()
             running = [tasks[i] for i in list(RUNNING) if i in tasks]
             budget = {**taskq.budget_today(), "paused": taskq.paused()}
@@ -1749,6 +1753,26 @@ def note_detail(mid):
 BACKUP = {"running": False, "last": None}
 
 
+def run_reset(confirm):
+    """Delete all meeting data (meetings.store.reset: backs up first). Refused while jobs, a refresh or a backup run."""
+    from meetings.store import reset
+    if confirm != reset.WORD:
+        return {"ok": False, "error": f"Type {reset.WORD} to confirm."}
+    if RESET["busy"]:
+        return {"ok": False, "error": "A reset is already running."}
+    RESET["busy"] = True
+    try:
+        if RUNNING or REFRESH.get("running") or BACKUP.get("running"):
+            return {"ok": False, "error": "Jobs are running. Wait until they finish (or pause the queue), then try again."}
+        r = reset.reset(confirm)
+        if r.get("removed"):
+            JOBS.clear()
+        return r
+    finally:
+        RESET["busy"] = False
+        QWAKE.set()
+
+
 def run_backup(force=False):
     """One backup to the backup folder (skipped when nothing changed). Local first: works offline."""
     if BACKUP["running"]:
@@ -1961,6 +1985,9 @@ class H(BaseHTTPRequestHandler):
                                     date_from=g("from") or None, date_to=g("to") or None,
                                     kinds=g("kind").split(",") if g("kind") else None)
                 self.send(200, json.dumps({"results": res}, ensure_ascii=False), "application/json")
+            elif path == "/api/reset":   # what Settings -> Danger zone would delete (sizes, counts); nothing changes
+                from meetings.store import reset
+                self.send(200, json.dumps(reset.inventory(), ensure_ascii=False), "application/json")
             elif path == "/api/backups":
                 from meetings.store import backup
                 self.send(200, json.dumps({**backup.status(), "running": BACKUP["running"], "result": BACKUP["last"],
@@ -2094,6 +2121,8 @@ class H(BaseHTTPRequestHandler):
                 self.send(200, json.dumps({"ok": True, "owner": owner_state().get(k, "")}), "application/json")
             elif path == "/api/backup":
                 self.send(200, json.dumps(run_backup(force=bool(body.get("force"))), ensure_ascii=False), "application/json")
+            elif path == "/api/reset":   # Settings -> Danger zone: back up, then delete all meeting data
+                self.send(200, json.dumps(run_reset(str(body.get("confirm") or "")), ensure_ascii=False), "application/json")
             elif path == "/api/restore":
                 from meetings.store import backup
                 try:

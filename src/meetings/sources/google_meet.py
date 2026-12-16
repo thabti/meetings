@@ -104,6 +104,10 @@ error: "" normally. If the search_files tool is not available to you or fails, r
 reason in error.""",
                   LIST_SCHEMA, [SEARCH], model=os.environ.get("GEMINI_LIST_MODEL", "haiku"))
     if found.get("error") and not found.get("docs"):
+        if jobs.tool_missing(found["error"]):   # still missing after jobs.claude_json's retry
+            raise RuntimeError("Claude's Google Drive connector didn't load in time (claude.ai connectors connect in the "
+                               "background). It is tried again on the next run. If this keeps happening, check that Google "
+                               "Drive is connected at claude.ai → Settings → Connectors.")
         raise RuntimeError(f"Claude could not search Google Drive: {found['error'][:300]}")
     docs = found.get("docs") or []
     seen, out = set(), []

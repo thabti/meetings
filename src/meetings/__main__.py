@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Meetings' one entry point: python -X utf8 -I <app>/src/meetings <command> [args]
 
-    python src/meetings status | start | stop | restart | open | logs | restore | upgrade | uninstall | version
+    python src/meetings status | start | stop | restart | open | logs | restore | reset | upgrade | uninstall | version
                                               the `meetings` command (src/meetings/system/cli.py)
     python src/meetings server.py                 the dashboard
     python src/meetings mcp_server.py             the MCP server for AI apps (stdio)

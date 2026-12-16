@@ -10,9 +10,11 @@
 #   MEETINGS_DRY_RUN=1  print every action, change nothing
 #   MEETINGS_FROM_HERE=1  install from the folder this script is in instead of downloading
 #   MEETINGS_NO_OPEN=1  do not open the browser at the end
+#   MEETINGS_NO_GWSCLI=1  do not install Google's Workspace CLI (gwscli)
 #   MEETINGS_HOME, MEETING_NOTES_DIR   app folder (default %LOCALAPPDATA%\Meetings) and notes folder
 #
-# What it does: gets uv and a private Python 3.12 through it; puts the app into <app folder>\versions\<ref>-<time>
+# What it does: gets uv and a private Python 3.12 through it, and Google's Workspace CLI (gwscli, from dl.google.com)
+# when it is missing; puts the app into <app folder>\versions\<ref>-<time>
 # and points <app folder>\app at it (a junction; older versions stay); creates the notes folders; registers the
 # background jobs for your user in Task Scheduler (src/meetings/system/service.py, no admin rights); adds the `meetings` command
 # (<app folder>\bin\meetings.cmd, put on your user PATH); waits for the dashboard and opens its setup page.
@@ -56,7 +58,7 @@ function Install-Meetings {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     # ---- 2. uv ----
-    Step '2/8 uv (Python manager)'
+    Step '2/8 Tools (uv, Google Workspace CLI)'
     $Uv = $null
     $cmd = Get-Command uv -ErrorAction SilentlyContinue
     if ($cmd) { $Uv = $cmd.Source }
@@ -72,6 +74,29 @@ function Install-Meetings {
             $env:UV_NO_MODIFY_PATH = '1'
             powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://astral.sh/uv/install.ps1 | iex'
             if (-not (Test-Path $Uv)) { throw "uv was not installed (see the messages above)" }
+        }
+    }
+
+    # Google Workspace CLI (gwscli): Drive, Calendar and Gmail read straight from Google, no AI needed. Google's own
+    # installer from dl.google.com (we don't ship Google's binary); kept if present; a failure never stops this install
+    $GwsDir = Join-Path $env:USERPROFILE '.local\bin'
+    $Gws = Get-Command gwscli -ErrorAction SilentlyContinue
+    if (-not $Gws -and (Test-Path (Join-Path $GwsDir 'gwscli.exe'))) { $Gws = Join-Path $GwsDir 'gwscli.exe' }
+    if ($Gws) { Info "Google Workspace CLI: $(if ($Gws.Source) { $Gws.Source } else { $Gws })" }
+    elseif ($env:MEETINGS_NO_GWSCLI) { Info "Google Workspace CLI: skipped (MEETINGS_NO_GWSCLI); Google goes through Claude's connectors" }
+    elseif ($Dry) { DryNote "irm https://dl.google.com/workspace-cli/install.ps1 | iex   (into $GwsDir)" }
+    else {
+        try {
+            # in a child PowerShell, so Google's installer cannot end this session
+            $env:GWSCLI_INSTALL_DIR = $GwsDir
+            powershell -NoProfile -ExecutionPolicy Bypass -Command 'irm https://dl.google.com/workspace-cli/install.ps1 | iex' *> $null
+            if (Test-Path (Join-Path $GwsDir 'gwscli.exe')) {
+                Info "Google Workspace CLI: installed $GwsDir\gwscli.exe (sign in with Google on the setup page)"
+                if (($env:Path -split ';') -notcontains $GwsDir) { $env:Path = "$($env:Path.TrimEnd(';'));$GwsDir" }
+            } else { throw 'not installed' }
+        } catch {
+            Info "Google Workspace CLI could not be installed (no problem: Google goes through Claude's connectors;"
+            Info '  to try again: irm https://dl.google.com/workspace-cli/install.ps1 | iex)'
         }
     }
 
