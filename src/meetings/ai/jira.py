@@ -78,6 +78,11 @@ def _link(url):
     return url if url.startswith("https://") else ""
 
 
+def configured():
+    """True when Jira/Confluence is configured (atlassian.cloud_id in config.json)."""
+    return bool((config.CFG.get("atlassian") or {}).get("cloud_id"))
+
+
 def search(key, title, date, summary, force=False):
     if jobs.existing("jira", key) and not force:
         return None
@@ -134,6 +139,8 @@ def main():
         if sys.argv[1:2] == ["--project"]:
             if len(sys.argv) != 3:
                 sys.exit("expected one project name")
+            if not configured():
+                sys.exit('no "atlassian": {"cloud_id": ...} in config.json')
             name = sys.argv[2]
             try:
                 print(for_project(name), flush=True)
@@ -143,6 +150,8 @@ def main():
                 sys.exit(f"project Jira search failed: {ex}")
             return
         if "--event" in sys.argv:
+            if not configured():
+                sys.exit('no "atlassian": {"cloud_id": ...} in config.json')
             eid = jobs.arg_value("--event")
             e = eid and jobs.find_event(eid)
             if not e:
@@ -150,6 +159,12 @@ def main():
             print(f"{dt.datetime.now():%F %T} jira: {e['title']} -> {for_event(e)}", flush=True)
             return
         targets, explicit, force = jobs.select_targets(server.all_notes(), RECENT_DAYS)
+        if not configured():
+            failures.clear("jira", "cloud_id")
+            if explicit:
+                sys.exit('no "atlassian": {"cloud_id": ...} in config.json')
+            print("jira: not configured (no atlassian.cloud_id in config.json); skipped")
+            return
         if not explicit:   # automatic: only meetings never searched
             targets = [m for m in targets if not jobs.existing("jira", m["id"])]
         jobs.run_batch("jira", targets, lambda m: for_meeting(m, force), "jira", explicit, max_runs=MAX_PER_RUN)

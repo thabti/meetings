@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.12 (2026-12-16)
+
+- **Jira & Confluence stays quiet when not configured:** without `"atlassian": {"cloud_id": ...}` in `config.json`,
+  automatic syncs now skip Jira & Confluence instead of failing per meeting and flooding Needs attention (and clear
+  any earlier `cloud_id` entries from Needs attention on the next sync).
+
 ## 1.2.11 (2026-12-16)
 
 - **Reset (Settings → Backup → Danger zone, or `meetings reset`):** delete all meeting data and start empty: notes,

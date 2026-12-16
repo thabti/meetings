@@ -205,6 +205,16 @@ def record(job, key, error=None, title=""):
     _append({"ts": _now().isoformat(timespec="seconds"), "job": job, "key": key, "title": title[:160], "error": msg[:1000]})
 
 
+def clear(job, match=None):
+    """Clear failing items for a job (append-only ok records). match: optional substring or predicate on error."""
+    for (j, key), s in list(_state().items()):
+        if j != job:
+            continue
+        err = s.get("error", "")
+        if match is None or (match(err) if callable(match) else str(match) in err):
+            record(job, key)
+
+
 def attention(days=7):
     """Items still failing, newest first, for the dashboard."""
     cutoff = _now() - dt.timedelta(days=days)
