@@ -253,9 +253,11 @@ function Install-Meetings {
         else {
             $NewPath = if ($UserPath) { "$($UserPath.TrimEnd(';'));$Bin" } else { $Bin }
             [Environment]::SetEnvironmentVariable('Path', $NewPath, 'User')
-            Info "added $Bin to your user PATH (open a new terminal to use: meetings)"
+            Info "added $Bin to your user PATH"
         }
     }
+    # this session too: `irm ... | iex` runs here, so `meetings` works right away (other open terminals need a restart)
+    if (-not $Dry -and (($env:Path -split ';') -notcontains $Bin)) { $env:Path = "$($env:Path.TrimEnd(';'));$Bin" }
 
     # ---- 7. wait for the dashboard ----
     Step '7/8 Dashboard'
@@ -296,6 +298,8 @@ function Install-Meetings {
     if ($Backups) { Info ("Backups     $Backups" + $(if ($BackupsN) { " ($BackupsN kept)" } else { '' })) }
     if ($Logs) { Info "Logs        $Logs" }
     Info 'Commands    meetings status | start | stop | open | logs | restore | upgrade | uninstall'
+    Info "'meetings' not recognized? Open a new terminal (PATH changes reach only new ones), or run: $Shim version"
+    Info "Check       meetings version   (should print: Meetings $NewVer)"
     Info "Upgrade     run this installer again (or: meetings upgrade); older versions stay in $Versions"
     Info 'Uninstall   meetings uninstall (guided: backs up first, keeps everything unless you choose)'
     Info "Claude Code (optional): claude mcp add --scope user meetings -- `"$Py`" -X utf8 -I `"$AppDir\src\meetings`" mcp_server.py"

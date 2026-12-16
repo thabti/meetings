@@ -5,12 +5,13 @@
 #   ./install.sh --from-here            install from this checkout instead of downloading
 #
 # Flags: --dry-run (print every action, change nothing) --from-here --no-open --port N
-# Environment: MEETINGS_REPO, MEETINGS_REF, MEETINGS_PORT, MEETINGS_HOME (app folder), MEETING_NOTES_DIR (notes)
+# Environment: MEETINGS_REPO, MEETINGS_REF, MEETINGS_PORT, MEETINGS_HOME (app folder), MEETING_NOTES_DIR (notes),
+#   MEETINGS_NO_MODIFY_PATH=1 (do not add ~/.local/bin to your shell's startup file)
 #
 # What it does: gets uv (https://docs.astral.sh/uv/) and a private Python 3.12 through it; puts the app into
 # APP_HOME/versions/<ref>-<time> and points APP_HOME/app at it (older versions stay); creates the notes folders;
 # registers the background jobs for your user (src/meetings/system/service.py: LaunchAgents / systemd --user, no admin rights); adds the
-# `meetings` command to ~/.local/bin; waits for the dashboard and opens its setup page.
+# `meetings` command to ~/.local/bin (and that folder to PATH in your shell's startup file); waits for the dashboard and opens its setup page.
 
 MEETINGS_REPO="${MEETINGS_REPO:-thabti/meetings}"   # GitHub "owner/name" to download from
 MEETINGS_REF="${MEETINGS_REF:-main}"               # branch or tag
@@ -29,7 +30,7 @@ main() {
       --no-open) OPEN=0 ;;
       --port) [ $# -ge 2 ] || die "--port needs a number"; MEETINGS_PORT="$2"; PORT_SET=1; shift ;;
       --port=*) MEETINGS_PORT="${1#--port=}"; PORT_SET=1 ;;
-      -h|--help) sed -n '2,14p' "$0" 2>/dev/null || true; exit 0 ;;
+      -h|--help) sed -n '2,15p' "$0" 2>/dev/null || true; exit 0 ;;
       *) die "unknown option: $1 (try --help)" ;;
     esac
     shift
@@ -240,10 +241,8 @@ for p in range(p0, p0+40):
     elif [ -e "$SHIM" ]; then info "$SHIM appeared meanwhile, kept; new one at $SHIM.new.$$"
     else mv "$SHIM.new.$$" "$SHIM"; info "created $SHIM"; fi
   fi
-  case ":$PATH:" in
-    *":$BIN:"*) ;;
-    *) info "${Y}$BIN is not on your PATH.${N} Add it, e.g. echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.profile" ;;
-  esac
+  ON_PATH=0; case ":$PATH:" in *":$BIN:"*) ON_PATH=1 ;; esac
+  [ "$ON_PATH" = 1 ] || add_to_path "$BIN"
 
   # ---- 7. wait for the dashboard ----
   step "7/8 Dashboard"
@@ -281,6 +280,12 @@ for p in range(p0, p0+40):
   [ -n "$BACKUPS" ] && printf '  Backups     %s%s\n' "$BACKUPS" "${BACKUPS_N:+ ($BACKUPS_N kept)}"
   [ -n "$LOGS" ] && printf '  Logs        %s\n' "$LOGS"
   printf '  Commands    meetings status | start | stop | open | logs | restore | upgrade | uninstall\n'
+  if [ "$ON_PATH" = 0 ]; then
+    printf '\n  %s"meetings: command not found"?%s This terminal started before %s was on your PATH.\n' "$Y" "$N" "$BIN"
+    printf '  Open a new terminal, or run:  export PATH="%s:$PATH"\n' "$BIN"
+    printf '  (or use the full path: %s version)\n' "$SHIM"
+  fi
+  [ "$NEWVER" != "?" ] && printf '  Check       meetings version   (should print: Meetings %s)\n' "$NEWVER"
   printf '  Upgrade     run this installer again (or: meetings upgrade); older versions stay in %s/versions\n' "$APP_HOME"
   printf '  Uninstall   meetings uninstall (guided: backs up first, keeps everything unless you choose)\n'
   printf '  Claude Code (optional): claude mcp add --scope user meetings -- %s -X utf8 -I %s\n' \
@@ -290,6 +295,28 @@ for p in range(p0, p0+40):
 # the package folder inside an app folder: src/meetings (1.1.1+), meetings (1.1.0), "" for older versions
 pkg_of() { if [ -f "$1/src/meetings/__main__.py" ]; then printf '%s' "$1/src/meetings"
   elif [ -f "$1/meetings/__main__.py" ]; then printf '%s' "$1/meetings"; fi; }
+
+# put the command's folder on PATH for new terminals: append one marked line to the shell's startup file
+# (never rewrites the file; skipped when the line is already there or MEETINGS_NO_MODIFY_PATH=1)
+add_to_path() {
+  dir="$1"; line="export PATH=\"$dir:\$PATH\"  # added by the Meetings installer"
+  if [ -n "${MEETINGS_NO_MODIFY_PATH:-}" ]; then
+    info "${Y}$dir is not on your PATH.${N} Add it: echo 'export PATH=\"$dir:\$PATH\"' >> ~/.profile"; return 0
+  fi
+  case "$(basename "${SHELL:-sh}")" in
+    zsh) files="${ZDOTDIR:-$HOME}/.zshrc" ;;
+    bash) if [ "$(uname -s)" = Darwin ]; then files="$HOME/.bash_profile $HOME/.bashrc"; else files="$HOME/.bashrc"; fi ;;
+    fish) files="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/meetings.fish"
+          line="fish_add_path -g $(shq "$dir")  # added by the Meetings installer" ;;
+    *) files="$HOME/.profile" ;;
+  esac
+  for f in $files; do
+    if [ -f "$f" ] && grep -qF "$dir" "$f" 2>/dev/null; then info "$f already adds $dir to PATH"; continue; fi
+    if [ "$DRY" = 1 ]; then dry "append to $f: $line"; continue; fi
+    mkdir -p "$(dirname "$f")" && printf '\n%s\n' "$line" >> "$f" && info "added $dir to your PATH in $f" \
+      || info "${Y}could not write $f.${N} Add this line yourself: $line"
+  done
+}
 
 step() { printf '\n%s%s%s\n' "$B" "$*" "$N"; }
 info() { printf '  %s\n' "$*"; }

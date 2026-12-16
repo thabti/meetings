@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.10 (2026-12-16)
+
+- **"meetings: command not found" after installing:** on macOS and Linux the installer now adds `~/.local/bin` to
+  PATH in your shell's startup file (one marked line appended to `.zshrc`, `.bashrc`/`.bash_profile`, fish
+  `conf.d/meetings.fish` or `.profile`; skipped if it is already there, or with `MEETINGS_NO_MODIFY_PATH=1`). On
+  Windows the installing PowerShell window gets the new PATH too, so `meetings` works right away.
+- **A hint when it still isn't found:** the install summary says to open a new terminal (or how to fix this one, or
+  the command's full path) and to check with `meetings version`.
+
 ## 1.2.9 (2026-12-16)
 
 - **No empty box in the sidebar:** the update card showed as an empty box when there was no update.
