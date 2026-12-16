@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.9 (2026-12-16)
+
+- **No empty box in the sidebar:** the update card showed as an empty box when there was no update.
+
 ## 1.2.8 (2026-12-16)
 
 - **Update from the app:** when a new version is out, a small card in the sidebar says so, with Update and What's
