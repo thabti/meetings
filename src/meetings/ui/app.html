@@ -123,7 +123,7 @@ body:has(.ppitem .psq:hover) #pinTip footer::after { content: "Click the square 
 .ccustom { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; font-size: 12.5px; color: var(--text-2); }
 .ccustom input { width: 40px; height: 26px; border: 0; padding: 0; background: none; cursor: pointer; }
 .pplist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; } .ppchip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 4px 3px 8px; background: var(--surface); color: var(--text); font-size: 12.5px; }
-.topbar { position: sticky; top: 0; z-index: 5; height: var(--tbh); box-sizing: border-box; display: flex; align-items: center; gap: 16px;
+.topbar { position: sticky; top: calc(-1 * var(--padt, 28px)); z-index: 5; height: var(--tbh); box-sizing: border-box; display: flex; align-items: center; gap: 16px;
   margin: calc(-1 * var(--padt, 28px)) calc(-1 * var(--padx, 36px)) 18px; padding: 0 var(--padx, 36px); background: var(--bg); border-bottom: 1px solid var(--line); }
 .topbar:has(+ .dstrip) { margin-bottom: 0; }
 .crumbs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; }
@@ -257,7 +257,7 @@ body:has(.ppitem .psq:hover) #pinTip footer::after { content: "Click the square 
 .inlineAsk textarea, .mchat textarea { min-width: 0; }
 .inlineAsk textarea { height: 38px; }
 .mwide .mleft { min-width: 0; } .mwide .mleft > * { max-width: 1180px; }
-.mchat { position: sticky; top: calc(var(--tbh, 0px) + 12px); max-height: calc(100vh - var(--tbh, 0px) - 40px); overflow: auto; min-width: 0; padding: 4px 2px 12px 22px; border-left: 1px solid var(--line); }
+.mchat { position: sticky; top: calc(var(--tbh, 0px) - var(--padt, 28px) + 12px); max-height: calc(100vh - var(--tbh, 0px) - 40px); overflow: auto; min-width: 0; padding: 4px 2px 12px 22px; border-left: 1px solid var(--line); }
 .mchat .label { margin: 0 0 10px; }
 .side { border-left: 1px solid var(--line); background: var(--sidebar); overflow: auto; padding: 12px 12px 0; display: flex; flex-direction: column; }
 .side > .sidein { flex: 1; padding-bottom: 20px; }
@@ -295,7 +295,7 @@ h1 { font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em
 .agr .joinc { align-self: flex-start; margin-top: 5px; width: auto; }
 .join { display: inline-flex; align-items: center; background: var(--ink); color: #fff; text-decoration: none; font-weight: 550; font-size: 12px; padding: 3px 10px; border-radius: 6px; }
 .join:hover { background: #34312b; }
-.mtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 18px 0 0; max-width: 1180px; overflow-x: auto; position: sticky; top: var(--tbh, 0px); background: var(--bg); z-index: 3; }
+.mtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin: 18px 0 0; max-width: 1180px; overflow-x: auto; position: sticky; top: calc(var(--tbh, 0px) - var(--padt, 28px)); background: var(--bg); z-index: 3; }
 .mtabs button { padding: 10px 14px 9px; font-size: 14px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; display: inline-flex; align-items: center; gap: 7px; }
 .mtabs button:hover { color: var(--text); } .mtabs button.on { color: var(--text); border-bottom-color: var(--text); }
 .mtabs .n { font-size: 11.5px; font-weight: 600; background: var(--soft-2); color: var(--text-2); border-radius: 9px; padding: 0 7px; line-height: 18px; } .mtabs .n.hot { background: #e8573f; color: #fff; }
@@ -972,7 +972,7 @@ mark.hl { cursor: pointer; }
 /* email thread: messages on the left (readable width), attachments + linked files beside it, always in view */
 .mlay { display: grid; grid-template-columns: minmax(0, 760px) minmax(220px, 300px); gap: 22px; align-items: start; justify-content: start; }
 .mlay.noside { grid-template-columns: minmax(0, 760px); }
-.mside { position: sticky; top: 12px; max-height: calc(100vh - 140px); overflow: auto; padding: 2px 2px 8px; }
+.mside { position: sticky; top: calc(var(--tbh, 0px) - var(--padt, 28px) + 12px); max-height: calc(100vh - 140px); overflow: auto; padding: 2px 2px 8px; }
 .mside .qvatt { flex-direction: column; } .mside .attc { max-width: none; width: 100%; box-sizing: border-box; min-width: 0; }
 .mside .attc .an { min-width: 0; overflow: hidden; } .mside .attc .an b, .mside .attc .an span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qvmsg .attn { display: inline-flex; align-items: center; gap: 2px; color: var(--text-2); } .qvmsg .attn svg { width: 12px; height: 12px; }
@@ -4872,6 +4872,13 @@ function viewSettings() {
   const tabs = [['general', 'General'], ['setup', 'Setup & AI'], ['queue', 'Queue'], ['usage', 'Usage'], ['google', 'Google', gl], ['backup', 'Backup'], ['mcp', 'AI apps (MCP)']];
   const tab = tabs.some(t => t[0] === S.stab) ? S.stab : 'general';
   const pane = tab === 'queue' ? `<div id="queuePane">${queueTab()}</div>` : tab === 'usage' ? `<div id="usagePane">${usageSection()}</div>` : tab === 'google' ? googleSection(row) : tab === 'backup' ? backupSection() + nukeSection() : tab === 'mcp' ? mcpSection(row) : tab === 'setup' ? `${setupSection()}
+    <section class="setsec"><p class="label">Jira &amp; Confluence (optional)</p>
+      ${row('Atlassian site', 'Connect Jira &amp; Confluence search via Claude’s Atlassian connector. Leave blank to keep Jira off.',
+        `<div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end">
+          <input id="atSite" value="${esc(SETST?.settings?.atlassian?.site || '')}" placeholder="https://your-team.atlassian.net" style="height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:12.5px;width:220px">
+          <input id="atCid" value="${esc(SETST?.settings?.atlassian?.cloud_id || '')}" placeholder="Cloud ID (UUID)" style="height:30px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text);font:inherit;font-size:12.5px;width:170px">
+          <button class="btn2" id="atSave">Save</button></div><div class="muted small" id="atMsg" style="margin-top:4px"></div>`)}
+    </section>
     <section class="setsec"><p class="label">Other</p>
       ${row('Advanced settings', `Projects, hidden meetings and the rest live in <code>config.json</code> (${esc(D.mcp?.config || 'in the app folder')}), then Refresh.`, '')}
       ${row('You', 'Actions owned by this name count as yours.', `<b>${esc(ME || 'not set')}</b>`)}
@@ -4890,8 +4897,13 @@ function viewSettings() {
       ${row('Sidebar', 'Also: Collapse at the bottom of the sidebar, or ⌘\\.', `<div class="seg">${[['', 'Expanded'], ['1', 'Collapsed']].map(([v, l]) => `<button data-navset="${v}" class="${(navC() ? '1' : '') === v ? 'on' : ''}">${l}</button>`).join('')}</div>`)}
     </section>
     ${categorySettings(row)}
+    <section class="setsec"><p class="label">About</p>
+      ${row('Meetings version', UPD.s?.available ? `Update available: <b>v${esc(UPD.s.latest)}</b>.` : UPD.s?.checked_at ? 'You are on the latest version.' : 'Installed dashboard version.',
+        `<span class="muted" id="setVer" style="margin-right:8px;font-variant-numeric:tabular-nums">${UPD.app || UPD.s?.current ? 'v' + esc(UPD.app || UPD.s.current) : '…'}</span><button class="btn2" id="chkUpd">Check for updates</button>`)}
+    </section>
 `;
-  return `<h1>Settings</h1>${tab === 'general' ? '<p class="muted" style="margin:4px 0 0">Display preferences saved in this browser / app window.</p>' : ''}
+  const av = UPD.app || UPD.s?.current || '';
+  return `<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h1>Settings</h1><span class="muted small" id="setHdrVer" style="font-variant-numeric:tabular-nums">${av ? 'v' + esc(av) : ''}</span></div>${tab === 'general' ? '<p class="muted" style="margin:4px 0 0">Display preferences saved in this browser / app window.</p>' : ''}
     <nav class="mtabs">${tabs.map(([k, l, w]) => `<button data-stab="${k}" class="${k === tab ? 'on' : ''}">${l}${w ? `<span class="sdot ${w}" title="Needs attention"></span>` : ''}</button>`).join('')}</nav>
     <div class="stabpane">${pane}</div>`;
 }
@@ -5526,14 +5538,23 @@ document.addEventListener('keydown', e => {
 
 /* ---------- refresh ---------- */
 const retryIn = t => { const h = (new Date(t) - Date.now()) / 36e5; return h <= 0 ? 'on the next sync' : h < 1 ? `in ${Math.max(1, Math.round(h * 60))}m` : `in ${Math.round(h)}h`; };
+function attFix(x) {  // one-click Fix for config/auth issues, or Retry for retriable jobs
+  const e = String(x.error || '');
+  if (/cloud_id|atlassian/i.test(e)) return {label: 'Fix', attr: 'data-attfix="setup"', title: 'Open Jira & Confluence settings'};
+  if (/claude\.ai.*Connectors|gwscli|Google (Calendar|Drive|Gmail)|not signed in|authentication/i.test(e)) return {label: 'Fix', attr: 'data-attfix="google"', title: 'Open Google Workspace settings'};
+  if (/Claude Code is not installed|API key|no AI/i.test(e)) return {label: 'Fix', attr: 'data-attfix="setup"', title: 'Open Setup & AI settings'};
+  if (['calendar', 'gemini', 'prep', 'enrich', 'jira', 'research', 'attachments', 'actions', 'dedupe', 'project_context', 'decisions'].includes(x.job))
+    return {label: 'Retry', attr: `data-attretry data-ajob="${esc(x.job)}" data-akey="${esc(x.key)}"`, title: 'Clear backoff and run this job now'};
+  return null;
+}
 function attentionHtml() {  // failures.py: items that keep failing, retried with backoff
   const a = D?.attention || [];
   if (!a.length) return '';
   const target = x => noteById(x.key) ? `note:${x.key}` : evById(x.key) ? `event:${x.key}` : '';
-  return `<div class="attn"><p class="label" style="margin-bottom:4px">Needs attention · ${a.length}</p>${a.slice(0, 8).map(x => { const t = target(x);
+  return `<div class="attn"><p class="label" style="display:flex;align-items:center;margin-bottom:4px">Needs attention · ${a.length}${a.length > 1 ? '<button class="more" style="margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500" data-attclearall title="Dismiss all items">Dismiss all</button>' : ''}</p>${a.slice(0, 8).map(x => { const t = target(x), fx = attFix(x);
     return `<div style="display:flex;align-items:flex-start;gap:6px"><button class="ai2" style="flex:1;min-width:0" ${t ? `data-open="${esc(t)}"` : 'disabled'} title="${esc(x.error)}"><b>${esc(x.job_name)}</b> · ${esc(x.title || x.key)}
       <span class="e">${esc(x.error.replace(/^claude failed:\s*/, ''))}</span>
-      <span class="w">failed ${x.failures}× · ${x.retry_at ? `retries ${retryIn(x.retry_at)}` : 'stopped retrying'}</span></button><button class="more" style="flex:none;padding:6px 2px" data-attclear data-ajob="${esc(x.job)}" data-akey="${esc(x.key)}" title="Dismiss this item">Dismiss</button></div>`; }).join('')}${a.length > 8 ? `<p class="muted small" style="margin:4px 0 0">+${a.length - 8} more</p>` : ''}</div>`;
+      <span class="w">failed ${x.failures}× · ${x.retry_at ? `retries ${retryIn(x.retry_at)}` : 'stopped retrying'}</span></button><span style="display:inline-flex;gap:4px;flex:none;padding-top:4px">${fx ? `<button class="btn2" style="height:24px;padding:0 8px;font-size:11.5px" ${fx.attr} title="${esc(fx.title)}">${fx.label}</button>` : ''}<button class="more" style="padding:2px" data-attclear data-ajob="${esc(x.job)}" data-akey="${esc(x.key)}" title="Dismiss">×</button></span></div>`; }).join('')}${a.length > 8 ? `<p class="muted small" style="margin:4px 0 0">+${a.length - 8} more</p>` : ''}</div>`;
 }
 function showRefresh(r) {
   const busy = r && r.running; $('#refresh').classList.toggle('busy', !!busy);
@@ -5565,10 +5586,30 @@ function queueHtml() {
     + (!(QS.running || []).length && !(QS.next || []).length ? '<p class="muted small" style="margin:6px 0 0">Nothing waiting. Background work runs when you are away and the budget allows.</p>' : '');
 }
 $('#rpop').addEventListener('click', async e => {
+  const fx = e.target.closest('[data-attfix]');
+  if (fx) { e.stopPropagation(); $('#rpop').hidden = true; S.tab = 'settings'; S.stab = fx.dataset.attfix; render(); return; }
+  const rt = e.target.closest('[data-attretry]');
+  if (rt) { e.stopPropagation(); rt.disabled = true; rt.textContent = '…'; try { await postNow('/api/failure-retry', {job: rt.dataset.ajob, key: rt.dataset.akey}); await load(); showRefresh(D?.refresh); loadQueue(); } catch { rt.disabled = false; rt.textContent = 'Retry'; } return; }
+  const ca = e.target.closest('[data-attclearall]');
+  if (ca) { e.stopPropagation(); ca.disabled = true; try { await postNow('/api/failure-clear', {all: true}); await load(); showRefresh(D?.refresh); } catch {} return; }
   const dc = e.target.closest('[data-attclear]');
   if (dc) { e.stopPropagation(); dc.disabled = true; try { await postNow('/api/failure-clear', {job: dc.dataset.ajob, key: dc.dataset.akey}); await load(); showRefresh(D?.refresh); } catch {} return; }
   const b = e.target.closest('[data-qop]'); if (!b) return; e.stopPropagation();
   b.disabled = true; try { QS = await (await postNow('/api/queue', {op: b.dataset.qop, id: b.dataset.qid})).json(); } catch {} $('#qview').innerHTML = queueHtml(); });
+document.addEventListener('click', async e => {
+  const cu = e.target.closest('#chkUpd');
+  if (cu) { cu.disabled = true; cu.textContent = 'Checking…'; try { await checkUpdate(true); } finally { if (S.tab === 'settings') render(); } return; }
+  if (!e.target.closest('#atSave')) return;
+  const site = ($('#atSite')?.value || '').trim(), cid = ($('#atCid')?.value || '').trim(), m = $('#atMsg');
+  const b = $('#atSave'); b.disabled = true;
+  try {
+    const r = await postNow('/api/setup/config', {atlassian: site || cid ? {site, cloud_id: cid} : {}});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { if (m) m.textContent = j.errors?.atlassian || j.error || 'Could not save'; }
+    else { setstAt = 0; await postNow('/api/failure-clear', {job: 'jira', all: true}).catch(() => {}); if (m) m.textContent = cid ? 'Saved! Jira & Confluence search is enabled.' : 'Cleared (Jira & Confluence off).'; await load(); loadSetupStatus(); }
+  } catch { if (m) m.textContent = 'Could not reach the server.'; }
+  b.disabled = false;
+});
 // you are using the dashboard: background (P3) work waits until you have been away for 10 minutes
 let ACT_T = 0;
 ['click', 'keydown', 'scroll'].forEach(ev => document.addEventListener(ev, () => { if (Date.now() - ACT_T > 60000) { ACT_T = Date.now(); postNow('/api/active', {}).catch(() => {}); } }, {passive: true, capture: true}));
@@ -5784,6 +5825,8 @@ async function load(fromSnap) {
 function showAppVer(v) {
   if (!v) return;
   const el = $('#appver'); if (el) el.textContent = 'v' + v;
+  const sv = $('#setVer'); if (sv) sv.textContent = 'v' + v;
+  const sh = $('#setHdrVer'); if (sh) sh.textContent = 'v' + v;
   const st = $('#st2'); if (st) st.title = `Live: the page updates by itself · v${v}`;
 }
 async function poll() {

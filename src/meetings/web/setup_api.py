@@ -47,7 +47,7 @@ SOFFICE_EXTRA = ("/Applications/LibreOffice.app/Contents/MacOS/soffice", "/opt/h
                  r"C:\Program Files\LibreOffice\program\soffice.exe")
 GOOGLE_SOURCES = ("auto", "gwscli", "connectors")
 KEYS = ("me", "data_dir", "backup_dir", "ignored_calendars", "llm_order", "google_source", "tech_stack", "port", "watch_folder",
-        "hide_demo", "timezone")
+        "hide_demo", "timezone", "atlassian")
 RESTART_KEYS = ("data_dir", "port")
 CACHE_S = 60
 LOGIN_PREFIX = "https://accounts.google.com/"
@@ -272,6 +272,22 @@ def _google_source(v):
     return v
 
 
+def _atlassian(v):
+    if v is None or v == {} or v == "":
+        return {}
+    if not isinstance(v, dict):
+        raise ValueError("atlassian must be an object with site and cloud_id")
+    site = str(v.get("site") or "").strip().rstrip("/")
+    cid = str(v.get("cloud_id") or "").strip()
+    if not site and not cid:
+        return {}
+    if site and not re.match(r"^https://[A-Za-z0-9._-]+$", site):
+        raise ValueError("Site must be an https:// URL (e.g. https://your-team.atlassian.net)")
+    if not cid or not re.fullmatch(r"[A-Za-z0-9_-]{8,80}", cid):
+        raise ValueError("Cloud ID is required (UUID from your Atlassian site)")
+    return {"site": site, "cloud_id": cid}
+
+
 VALIDATORS = {
     "me": lambda v: _text(v, "Name", 120),
     "data_dir": lambda v: _folder(v, "Notes folder"),
@@ -284,6 +300,7 @@ VALIDATORS = {
     "watch_folder": lambda v: _folder(v, "Drop folder", allow_empty=True),
     "hide_demo": _hide_demo,
     "timezone": _timezone,
+    "atlassian": _atlassian,
 }
 assert set(VALIDATORS) == set(KEYS)
 

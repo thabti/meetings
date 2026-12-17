@@ -2133,9 +2133,34 @@ class H(BaseHTTPRequestHandler):
             if path == "/api/failure-clear":
                 from meetings.core import failures
                 job, key = str(body.get("job") or "").strip(), str(body.get("key") or "").strip()
+                if body.get("all"):
+                    for a in failures.attention(days=30):
+                        if not job or a["job"] == job:
+                            failures.record(a["job"], a["key"])
+                    return self.send(200, '{"ok":true}', "application/json")
                 if not job or not key:
                     return self.send(400, '{"error":"job and key required"}', "application/json")
                 failures.record(job, key)
+                return self.send(200, '{"ok":true}', "application/json")
+            if path == "/api/failure-retry":
+                from meetings.core import failures, taskq
+                job, key = str(body.get("job") or "").strip(), str(body.get("key") or "").strip()
+                if not job or not key:
+                    return self.send(400, '{"error":"job and key required"}', "application/json")
+                failures.record(job, key)
+                if job == "calendar":
+                    taskq.enqueue([["google_calendar.py", "--force"]], taskq.P0, reason="retry", label="Google Calendar")
+                    QWAKE.set()
+                elif job == "gemini":
+                    step = ["google_meet.py", "--days", "7"] if key == "search" else ["google_meet.py", "--doc", key]
+                    taskq.enqueue([step], taskq.P0, reason="retry", label="Google Meet notes")
+                    QWAKE.set()
+                elif job == "prep":
+                    start_prep(key)
+                elif job in ("enrich", "jira", "research", "attachments", "actions", "dedupe", "project_context", "decisions"):
+                    start_job(job, key)
+                else:
+                    return self.send(400, '{"error":"cannot retry this job directly"}', "application/json")
                 return self.send(200, '{"ok":true}', "application/json")
             if path == "/api/shutdown":   # the installer / `meetings restart`: stop, so the new code can start
                 self.send(200, json.dumps({"ok": True}), "application/json")
