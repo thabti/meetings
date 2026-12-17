@@ -221,11 +221,74 @@ def open_url(url):
     return webbrowser.open(url)
 
 
+def _mac_notifier_app():
+    """Build (once) a tiny LSUIElement .app bundle with Meetings' icon so macOS Notification Center shows our icon."""
+    app = os.path.join(paths.APP_HOME, "MeetingsNotifier.app")
+    applet = os.path.join(app, "Contents", "MacOS", "applet")
+    icns = os.path.join(app, "Contents", "Resources", "applet.icns")
+    icon_src = os.path.join(paths.HERE, "src", "meetings", "ui", "brand", "icon-1024.png")
+    if os.path.isfile(applet) and os.path.isfile(icns):
+        if not os.path.isfile(icon_src) or os.path.getmtime(icns) >= os.path.getmtime(icon_src):
+            return applet
+    import plistlib
+    import tempfile
+    os.makedirs(paths.APP_HOME, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="meetings-notifier-") as td:
+        tmp_app = os.path.join(td, "MeetingsNotifier.app")
+        script = (
+            'on run argv\n'
+            '  if (count of argv) >= 2 then\n'
+            '    display notification (item 1 of argv) with title (item 2 of argv)\n'
+            '  else if (count of argv) = 1 then\n'
+            '    display notification (item 1 of argv) with title "Meetings"\n'
+            '  end if\n'
+            'end run\n'
+        )
+        subprocess.run(["osacompile", "-o", tmp_app, "-e", script], check=True, capture_output=True, timeout=20)
+        if os.path.isfile(icon_src):
+            iconset = os.path.join(td, "AppIcon.iconset")
+            os.makedirs(iconset, exist_ok=True)
+            for sz in (16, 32, 128, 256, 512):
+                subprocess.run(["sips", "-z", str(sz), str(sz), icon_src, "--out", os.path.join(iconset, f"icon_{sz}x{sz}.png")],
+                               check=True, capture_output=True, timeout=15)
+                subprocess.run(["sips", "-z", str(sz * 2), str(sz * 2), icon_src, "--out", os.path.join(iconset, f"icon_{sz}x{sz}@2x.png")],
+                               check=True, capture_output=True, timeout=15)
+            subprocess.run(["iconutil", "-c", "icns", iconset, "-o", os.path.join(tmp_app, "Contents", "Resources", "applet.icns")],
+                           check=True, capture_output=True, timeout=15)
+        plist_path = os.path.join(tmp_app, "Contents", "Info.plist")
+        with open(plist_path, "rb") as f:
+            pl = plistlib.load(f)
+        pl["CFBundleIdentifier"] = "com.meetings.notifier"
+        pl["CFBundleName"] = "Meetings"
+        pl["CFBundleDisplayName"] = "Meetings"
+        pl["CFBundleIconFile"] = "applet"
+        pl["LSUIElement"] = True
+        with open(plist_path, "wb") as f:
+            plistlib.dump(pl, f)
+        subprocess.run(["codesign", "--force", "--deep", "--sign", "-", tmp_app], capture_output=True, timeout=15)
+        if os.path.exists(app):
+            shutil.rmtree(app, ignore_errors=True)
+        shutil.move(tmp_app, app)
+    lsreg = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+    if os.path.isfile(lsreg):
+        subprocess.run([lsreg, "-f", app], capture_output=True, timeout=15)
+    return applet if os.path.isfile(applet) else ""
+
+
 def notify(message, title="Meetings"):
     """A desktop notification; silently nothing where the system has no way to show one."""
     message, title = str(message)[:240], str(title)[:80]
     try:
         if paths.PLATFORM == "mac":
+            applet = ""
+            try:
+                applet = _mac_notifier_app()
+            except (OSError, subprocess.SubprocessError):
+                applet = ""
+            if applet:
+                r = subprocess.run([applet, message, title], capture_output=True, timeout=15)
+                if r.returncode == 0:
+                    return
             esc = lambda s: s.replace("\\", "\\\\").replace('"', '\\"')  # noqa: E731
             subprocess.run(["osascript", "-e", f'display notification "{esc(message)}" with title "{esc(title)}"'],
                            capture_output=True, timeout=15)
@@ -237,7 +300,9 @@ def notify(message, title="Meetings"):
                              env={**os.environ, "MEETINGS_T": title, "MEETINGS_M": message},
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         elif shutil.which("notify-send"):
-            subprocess.run(["notify-send", "-a", "Meetings", title, message], capture_output=True, timeout=15)
+            icon = os.path.join(paths.HERE, "src", "meetings", "ui", "brand", "icons", "256.png")
+            cmd = ["notify-send", "-a", "Meetings"] + (["-i", icon] if os.path.isfile(icon) else []) + [title, message]
+            subprocess.run(cmd, capture_output=True, timeout=15)
     except (OSError, subprocess.SubprocessError):
         pass
 
